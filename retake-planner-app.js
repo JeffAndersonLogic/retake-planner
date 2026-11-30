@@ -839,5 +839,13 @@
   });
   $('print').addEventListener('click', () => window.print());
 
+  // The installable app (1.6.0, 2026-11-30): sw.js keeps an offline copy of this site's
+  // own files so the installed app opens with no internet. It never sees a student's
+  // file, which is read above with FileReader and never requested. A file:// page cannot
+  // register one, and the page works the same without it.
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+
   fileState();
 })();

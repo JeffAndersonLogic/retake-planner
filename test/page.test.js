@@ -30,7 +30,11 @@
  *   - the downloaded plan is a CSV with one row per student per target;
  *   - "missed most" never lists more students than "missed any";
  *   - no console error and no security-policy violation;
- *   - it fits a phone without sideways scrolling.
+ *   - it fits a phone without sideways scrolling;
+ *   - the installable app: Chrome reads the manifest and finds nothing stopping an install,
+ *     the offline copy holds exactly the site's own files and never a student's, and with
+ *     the network off the page still opens and the demo still runs (and, as the negative
+ *     control, a browser with no offline copy cannot open it).
  *
  *   npm i --no-save playwright-core
  *   npm run test:browser
@@ -59,11 +63,12 @@ const EXE = process.env.PW_CHROME || (function () {
 const E = require(path.join(ROOT, 'retake-planner-engine.js'));
 const SHOTS = process.env.SHOTS || '';
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+const TYPES = { '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
 function serve() {
   return new Promise(resolve => {
     const server = http.createServer((req, res) => {
-      const rel = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '');
+      if (req.url === '/__no-manifest.html') { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<!doctype html><title>x</title><p>x'); return; }
+      const rel = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html';
       const file = path.join(ROOT, rel);
       if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end(); return; }
       res.writeHead(200, { 'content-type': TYPES[path.extname(file)] || 'application/octet-stream' });
@@ -548,7 +553,11 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
       '/assets/fonts/andersonlogic/manrope-latin-var.woff2', '/assets/fonts/andersonlogic/inter-latin-var.woff2',
       '/assets/images/brand/andersonlogic/al-logo-mark.png', '/assets/images/brand/andersonlogic/al-logo-wordmark.png',
       '/assets/images/brand/andersonlogic/al-logo-lockup.png', '/assets/images/brand/andersonlogic/al-favicon.png',
-      '/assets/images/partners/magicschool-logo.png']);
+      '/assets/images/partners/magicschool-logo.png',
+      // The installable app (1.6.0): its manifest, icons and offline copy, all this site's.
+      '/manifest.webmanifest', '/sw.js', '/', '/assets/images/app/retake-planner-192.png',
+      '/assets/images/app/retake-planner-512.png', '/assets/images/app/retake-planner-maskable-512.png',
+      '/assets/images/app/retake-planner-apple-180.png']);
     const stray = requests.filter(u => !u.startsWith('data:') && !u.startsWith('blob:') && !own.has(u.replace(origin, '').replace(/\?v=[\d.]+$/, '')));
     assert(!stray.length, 'unexpected requests: ' + stray.join(', '));
     // Negative control: a fetch from the page is refused by its policy and recorded.
@@ -606,6 +615,67 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
     const makerOver = await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert(makerOver <= 1, 'the Map Maker scrolls sideways by ' + makerOver + 'px');
     await phone.close();
+  });
+
+  await check('the app installs: Chrome reads the manifest and finds nothing stopping an install', async () => {
+    const cdp = await ctx.newCDPSession(page);
+    const m = await cdp.send('Page.getAppManifest');
+    assert(m.url.endsWith('/manifest.webmanifest') && !(m.errors || []).length, 'manifest: ' + m.url + ' ' + JSON.stringify(m.errors));
+    // The test browser is a private window, which Chrome never installs from; that reason
+    // is about the test, not the page, and is the only one set aside.
+    const real = list => list.filter(e => e.errorId !== 'in-incognito');
+    const installabilityErrors = real((await cdp.send('Page.getInstallabilityErrors')).installabilityErrors);
+    assert(!installabilityErrors.length, 'Chrome will not install it: ' + JSON.stringify(installabilityErrors));
+    // Negative control: a page with no manifest cannot be installed, and Chrome says so.
+    const bare = await ctx.newPage();
+    await bare.goto(origin + '/__no-manifest.html');
+    const bcdp = await ctx.newCDPSession(bare);
+    const bareErrors = real((await bcdp.send('Page.getInstallabilityErrors')).installabilityErrors);
+    assert(bareErrors.some(e => /manifest/.test(e.errorId)), 'the installability check cannot fail: ' + JSON.stringify(bareErrors));
+    await bare.close();
+  });
+
+  await check('the offline copy holds exactly the site\'s own files, never a student\'s', async () => {
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload({ waitUntil: 'load' });
+    assert(await page.evaluate(() => !!navigator.serviceWorker.controller), 'the offline copy is not running the page');
+    // Load student files through the picker with the copy running, then read the copy.
+    await page.setInputFiles('#filepick', [fx.csvFile, fx.mapFile]);
+    await page.waitForSelector('#results:not([hidden])');
+    const cached = await page.evaluate(async () => {
+      const out = [];
+      for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) out.push(k + ' ' + r.url.replace(location.origin, ''));
+      return out;
+    });
+    const version = require(path.join(ROOT, 'package.json')).version;
+    assert(cached.length > 10 && cached.every(c => c.startsWith('retake-planner-' + version + ' /')), 'cache: ' + cached.join(', '));
+    const paths = cached.map(c => c.split(' ')[1].replace(/\?v=[\d.]+$/, ''));
+    const strays = paths.filter(p => !/^\/(index\.html|manifest\.webmanifest|retake-planner[-a-z]*\.(css|js)|assets\/(fonts|images)\/[\w\/.-]+\.(woff2|png))?$/.test(p));
+    assert(!strays.length, 'the copy holds files that are not the site\'s own: ' + strays.join(', '));
+    assert(!cached.some(c => /Fixture|\.csv|\.json/i.test(c)), 'a student file or map is in the copy');
+  });
+
+  await check('with the network off, the installed app still opens and the demo still runs', async () => {
+    await ctx.setOffline(true);
+    try {
+      await page.reload({ waitUntil: 'load' });
+      await page.click('#demo');
+      await page.waitForSelector('#results:not([hidden])');
+      assert(await page.locator('#s-students').innerText() === '12', 'the demo did not run offline');
+      const fonts = await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].filter(f => f.status === 'loaded').length; });
+      assert(fonts >= 2, 'the brand fonts did not load offline');
+      // Negative control: a browser with no offline copy cannot open the page offline.
+      const cold = await browser.newContext({ serviceWorkers: 'block' });
+      await cold.setOffline(true);
+      const coldPage = await cold.newPage();
+      const opened = await coldPage.goto(origin + '/index.html').then(() => true, () => false);
+      assert(!opened, 'the offline check cannot fail');
+      await cold.close();
+    } finally {
+      await ctx.setOffline(false);
+    }
+    const csp = await page.evaluate(() => window.__csp.slice());
+    assert(!csp.length, 'policy: ' + csp.join(' | '));
   });
 
   await browser.close();

@@ -8,6 +8,19 @@ It reads results. It does not grade. Canvas holds every grade.
 
 **Open it:** https://jeffandersonlogic.github.io/retake-planner/
 
+**Install it as an app** (since 1.6.0). It gets its own window, its own ANDERSON*LOGIC* ai
+icon, a place on the taskbar, and it opens with no internet once it has been opened online
+one time.
+
+- **Chrome (Windows or Mac):** open the link above, then click the install icon at the right
+  end of the address bar (a small screen with a down arrow), or the three dots, then **Cast,
+  save, and share**, then **Install page as app**. Click **Install**. To keep it on the
+  taskbar, right-click its icon there and choose **Pin to taskbar**.
+- **Edge:** the three dots, then **Apps**, then **Install this site as an app**.
+- **Updates come by themselves.** When the computer is online the app loads the newest version
+  from the site; close and reopen it to see a change.
+- **To remove it:** in the app's window, the three dots, then **Uninstall Retake Planner**.
+
 ## How a teacher uses it
 
 1. In Canvas, open the quiz (New Quizzes), choose **Reports**, then **Student Analysis**,
@@ -128,6 +141,10 @@ lets the AI ask about the same idea without repeating the question.
 - **Nothing leaves the teacher's computer.** The page's security policy lets it load only its
   own files from this site; it can contact no other service. The Canvas file and the map are
   read in the browser tab and forgotten when it closes. Nothing is saved.
+- **The installed app's offline copy holds only the site's own files** (`sw.js`): the page,
+  its stylesheet and scripts, its fonts, logos and icons. A Canvas file or a map is read in the
+  tab and never requested, so it can never be in that copy. `test/page.test.js` loads student
+  files with the copy running and fails if anything else is in it.
 - **No student data and no answer key is ever stored in this repository.** It is public.
   `test/no-maps.test.js` fails if a question map or a CSV is committed.
 
@@ -187,13 +204,19 @@ lists any it could not place.
 ## Development
 
 ```bash
-npm test                # the engine and the no-maps guard; needs only Node
+npm test                # the engine, the no-maps guard and the app files; needs only Node
 npm i --no-save playwright-core
 npm run test:browser    # the page in Chromium
 ```
 
 Publishing: GitHub Pages serves `main` from the repository root (Settings, Pages, Deploy from a
 branch, `main`, `/ (root)`). Every push runs both test jobs in `.github/workflows/validate.yml`.
+
+The installable app: `manifest.webmanifest` (name, window, icons) and `sw.js` (the offline
+copy). When a release adds, renames or versions a file the page loads, change `FILES` and
+`VERSION` in `sw.js` too; `test/app.test.js` fails until they match. The icons in
+`assets/images/app/` are the ANDERSON*LOGIC* ai mark on the brand's steel, made by
+`python3 -I scripts/build-app-icons.py` (needs Pillow); never hand-edit them.
 
 Fonts: Manrope and Inter, under the SIL Open Font License (licences in `assets/fonts/andersonlogic/`).
 The ANDERSON*LOGIC* ai logo is a trademark of ANDERSON*LOGIC* ai and is not licensed for reuse.

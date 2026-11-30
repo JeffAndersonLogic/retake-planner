@@ -11,6 +11,12 @@ AndersonLogic-OS repository, `04_PRODUCTS/Retake-Planner/`. This repository hold
 - **The page reaches nothing.** Its Content-Security-Policy allows only its own scripts, styles,
   fonts and images. No fetch, no analytics, no third-party font or script, no `localStorage` for
   student data. The browser test proves the policy blocks a fetch.
+- **The installed app's offline copy (`sw.js`, 1.6.0) keeps only the site's own files**, listed
+  in its `FILES`, and answers only this site's GET requests. Never let it cache a student file, a
+  map or anything from another host. A release that changes what the page loads, or its version,
+  updates `FILES` and `VERSION` with it; `test/app.test.js` fails until they match. The policy
+  allows `manifest-src 'self'` and `worker-src 'self'` for this and nothing more; `connect-src`
+  stays `'none'`.
 - **No inline `style=""` in generated markup**: the policy refuses it. Set sizes through
   `element.style`.
 - **Escape every string that came from a file** before it reaches the page.
