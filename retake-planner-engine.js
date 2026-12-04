@@ -62,7 +62,10 @@
  *   coverageCsv(coverage, analysis, o)   -> one row per student, one column per standard
  *   retakePrompt(analysis, student, o)   -> a prompt for the teacher's own AI, no name in it
  *   classPrompt(analysis, o)             -> one prompt for every student who missed something
- *                                           o: style 'retake'|'corrections', count 1 to 10 */
+ *                                           o: style 'retake'|'corrections', count 1 to 10
+ *   parseAiAnswer(text, o)               -> each student's questions and review guide from the AI's answer
+ *   handouts(list, o)                    -> page 1 the questions, page 2 the review guide: HTML and text
+ *   wordFile(list, o)                    -> the same pages as a Word file (.docx bytes) */
 (function (root, factory) {
   const api = factory();
   if (typeof module === 'object' && module.exports) module.exports = api;
@@ -70,7 +73,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const VERSION = 'retake-planner/1.6.0';
+  const VERSION = 'retake-planner/1.7.0';
   const MAP_FORMAT = 'retake-planner-map/1';
   // The format's name before the planner left BeHistorical (2026-11-17); maps built
   // under it are read unchanged.
@@ -1086,17 +1089,25 @@
     const example = first ? (a.by === 'topic' ? 'Topic ' + first.key : first.key) : (a.by === 'topic' ? 'Topic 3.1' : '3.1 LT1');
     return 'Begin each question with what it reassesses, in square brackets, using the labels below, for example [' + example + '].';
   }
-  // The answer comes back in two parts under fixed headings (Jeff, 2026-11-27): a
-  // student copy with nothing but the questions, which goes straight into a Word
-  // document or back into the planner, and the teacher's notes kept apart.
-  function format(many, n) {
+  // The answer comes back in two parts under fixed headings: a student copy with
+  // nothing but the questions, which becomes page 1 of the student's document, and a
+  // review guide the student prepares from, which becomes page 2 (Jeff, 2026-12-04).
+  // Teacher notes are no longer asked for: Jeff grades from one universal guide of
+  // his own, and an old answer that still carries them has them dropped.
+  function format(many, n, style, labelled) {
     const who = many ? 'N' : String(n);
+    const goal = style === 'corrections' ? 'write their test corrections' : 'take the retake';
     return [
       'Format your answer in two parts, with these headings exactly, each on a line of its own' + (many ? ', for each student in turn (N is the student\'s number)' : '') + ':',
       '=== STUDENT COPY: Student ' + who + ' ===',
       'Only the questions, numbered 1, 2, 3: no answers, no notes, no title, no introduction.',
-      '=== TEACHER NOTES: Student ' + who + ' ===',
-      'For each question, by its number, "What a strong answer includes:" with two or three short points.'
+      '=== REVIEW GUIDE: Student ' + who + ' ===',
+      'A review guide the student studies before they ' + goal + '. For each ' + (labelled ? 'topic or learning target' : 'idea') + ' the questions cover, in the same order, write these four lines, each starting on a line of its own:',
+      labelled ? '[label] and its name, for example [Topic 3.1] and the topic\'s name' : 'Focus: a short name for the idea',
+      'Key ideas: then two or three short points to understand, one per line, each starting with "- "',
+      'Key terms: three to five terms, people or places the student should be able to explain, separated by commas',
+      'Practice question: one short question the student can use to check themselves, different from the ' + (style === 'corrections' ? 'questions they missed' : 'retake questions'),
+      'The review guide must not give the answers to the ' + (style === 'corrections' ? 'questions they missed' : 'retake questions') + ' or to the practice questions. Write no teacher notes and no answer key.'
     ];
   }
   function instructions(style, count, many) {
@@ -1124,7 +1135,7 @@
     const missed = missedFor(a, s);
     if (!missed.length) return '';
     const hint = labelHint(a, s);
-    return [header(a, style), '', ...instructions(style, count, false), ...(hint ? [hint] : []), '', ...format(false, s.n), '',
+    return [header(a, style), '', ...instructions(style, count, false), ...(hint ? [hint] : []), '', ...format(false, s.n, style, !!hint), '',
       'Student ' + s.n + ' missed these questions:', '', missed.map((m, i) => describeMiss(a, m, i)).join('\n\n'), ''].join('\n');
   }
   // One prompt for the whole class: one paste, every student's questions back,
@@ -1136,21 +1147,67 @@
     const who = a.students.filter(s => s.took && missedFor(a, s).length);
     if (!who.length) return '';
     const hint = labelHint(a, who[0]);
-    return [header(a, style), '', ...instructions(style, count, true), ...(hint ? [hint] : []), '', ...format(true), '',
+    return [header(a, style), '', ...instructions(style, count, true), ...(hint ? [hint] : []), '', ...format(true, null, style, !!hint), '',
       who.map(s => '=== Student ' + s.n + ' ===\n' + missedFor(a, s).map((m, i) => describeMiss(a, m, i)).join('\n\n')).join('\n\n'), ''].join('\n');
   }
 
   /* ── the AI's answer, back in the planner: student handouts ───────────── */
 
-  // Reads what the teacher pasted back from their AI and keeps only the student
-  // copies: "=== STUDENT COPY: Student 4 ===" and its numbered questions. Teacher
-  // notes, and any "What a strong answer includes" that strayed into a student copy,
+  // Reads what the teacher pasted back from their AI and keeps, for each student, the
+  // student copy ("=== STUDENT COPY: Student 4 ===" and its numbered questions) and the
+  // review guide ("=== REVIEW GUIDE: Student 4 ==="). Teacher notes, an answer key, and
+  // any "What a strong answer includes" or "Answer:" that strayed into either part
   // never reach a handout. Chat AIs decorate headings and numbers with Markdown
   // (###, **bold**), so that is stripped first.
-  //   parseAiAnswer(text, { n })  ->  { students: [{ n, questions: [{ label, text }] }], problems }
+  //   parseAiAnswer(text, { n })  ->  { students: [{ n, questions: [{ label, text }],
+  //                                     guide: [{ label, title, ideas, terms, practice }] }], problems }
   // { n } names the student when a single answer arrives without its heading.
   function demark(line) {
     return String(line).replace(/^\s*(?:#{1,6}\s*|>\s*)+/, '').replace(/\*\*|__/g, '').replace(/(^|\s)[*_](\S)/g, '$1$2').replace(/(\S)[*_](?=\s|$|[.,;:!?)])/g, '$1').trim();
+  }
+  // A review guide, in the shape the prompt asks for: per topic a "[label] name" (or
+  // "Focus: name") line, then Key ideas, Key terms and Practice question. AIs vary the
+  // details, so a field with no topic line above it still opens a topic, and anything
+  // that reads like an answer is skipped up to the next field.
+  const NOT_FOR_STUDENTS = /^(?:(?:sample|suggested|possible|model|correct)\s+)?answers?\b|^what a strong answer|^teacher\b|^answer key\b|^(?:a\s+)?strong answers?\b|^scoring\b|^rubric\b/i;
+  function readGuide(lines) {
+    const topics = [];
+    let t = null;
+    let field = null;
+    const open = (label, title) => { t = { label: label || '', title: title || '', ideas: [], terms: '', practice: '' }; topics.push(t); field = null; return t; };
+    const need = () => t || open('', '');
+    lines.forEach(raw => {
+      if (!raw) return;
+      const line = raw.replace(/^\d{1,2}[.)]\s+/, '');
+      const bullet = /^[-•*‣◦]\s+(.*)$/.exec(line);
+      const body = bullet ? bullet[1].trim() : line;
+      if (NOT_FOR_STUDENTS.test(body)) { field = 'skip'; return; }
+      const lab = /^\[([^\]]{1,40})\]\s*[:\-]?\s*(.*)$/.exec(body) || /^\((Topic [^)]{1,30})\)\s*[:\-]?\s*(.*)$/i.exec(body);
+      if (lab && !bullet) { open(lab[1].trim(), lab[2].trim()); return; }
+      const focus = /^(?:Focus|Topic to review|Review topic)\s*:\s*(.+)$/i.exec(body);
+      if (focus && !bullet) { open('', focus[1].trim()); return; }
+      const f = /^(Key\s+ideas?|Key\s+terms?|Practice\s+question)\s*:?\s*(.*)$/i.exec(body);
+      if (f) {
+        need();
+        field = /ideas?/i.test(f[1]) ? 'ideas' : (/terms?/i.test(f[1]) ? 'terms' : 'practice');
+        const rest = f[2].trim();
+        if (rest) add(rest, false);
+        return;
+      }
+      if (field === 'skip') return;
+      add(body, !!bullet);
+    });
+    function add(text, isBullet) {
+      need();
+      if (field === 'terms') t.terms += (t.terms ? (/[,;]$/.test(t.terms) ? ' ' : ', ') : '') + text;
+      else if (field === 'practice') t.practice += (t.practice ? ' ' : '') + text;
+      else if (field === 'ideas' || isBullet || !t.title) {
+        if (field !== 'ideas' && !isBullet && !t.title) t.title = text;
+        else t.ideas.push(text);
+      } else if (t.ideas.length) t.ideas[t.ideas.length - 1] += ' ' + text;
+      else t.ideas.push(text);
+    }
+    return topics.filter(x => x.title || x.ideas.length || x.terms || x.practice);
   }
   function parseAiAnswer(text, options) {
     const o = options || {};
@@ -1158,11 +1215,12 @@
     const problems = [];
     const sections = [];
     let cur = null;
-    const head = /^(?:=+\s*)?(STUDENT\s+COPY|TEACHER\s+NOTES)\b[^0-9\n]*?(?:Student\s*#?\s*(\d+))?\s*(?:=+)?\s*:?\s*$/i;
+    const head = /^(?:=+\s*)?(STUDENT\s+COPY|TEACHER\s+NOTES|REVIEW\s+GUIDE|STUDY\s+GUIDE|ANSWER\s+KEY)\b[^0-9\n]*?(?:Student\s*#?\s*(\d+))?\s*(?:=+)?\s*:?\s*$/i;
     lines.forEach(line => {
       const m = head.exec(line);
       if (m) {
-        cur = { kind: /student/i.test(m[1]) ? 'student' : 'teacher', n: m[2] ? Number(m[2]) : null, lines: [] };
+        const kind = /student/i.test(m[1]) ? 'student' : (/guide/i.test(m[1]) ? 'guide' : 'teacher');
+        cur = { kind, n: m[2] ? Number(m[2]) : null, lines: [] };
         sections.push(cur);
         return;
       }
@@ -1170,11 +1228,14 @@
       if (cur) cur.lines.push(line);
     });
     let copies = sections.filter(x => x.kind === 'student');
+    const guides = sections.filter(x => x.kind === 'guide');
     if (!sections.length) {
       // No headings: a single student's answer, when the teacher says whose it is.
       if (o.n) copies = [{ kind: 'student', n: Number(o.n), lines: lines.slice(0, (lines.findIndex(l => /what a strong answer includes/i.test(l)) + 1 || lines.length + 1) - 1) }];
       else problems.push('No "STUDENT COPY: Student N" heading was found. Paste the AI\'s whole answer, or choose whose answer it is.');
     }
+    // A section with no number belongs to the one student the answer is about.
+    const lone = copies.length === 1 && o.n ? Number(o.n) : (copies.length === 1 && copies[0].n ? copies[0].n : null);
     const students = [];
     copies.forEach(sec => {
       const n = sec.n || (copies.length === 1 && o.n ? Number(o.n) : null);
@@ -1205,43 +1266,195 @@
       if (!kept.length) { problems.push('Student ' + n + '\'s copy has no numbered questions.'); return; }
       const already = students.find(x => x.n === n);
       if (already) { problems.push('Student ' + n + ' appears twice; the later copy was used.'); already.questions = kept; }
-      else students.push({ n, questions: kept });
+      else students.push({ n, questions: kept, guide: [] });
     });
+    guides.forEach(sec => {
+      const n = sec.n || lone;
+      const st = students.find(x => x.n === n);
+      if (!n || !st) { problems.push(n ? 'Student ' + n + ' has a review guide but no questions, so it was left out.' : 'A REVIEW GUIDE heading has no student number, so it was left out.'); return; }
+      st.guide = readGuide(sec.lines);
+    });
+    if (students.length && copies.length) {
+      if (!guides.length) problems.push('No "REVIEW GUIDE" part was found, so each copy is the questions only. Prompts written by this version ask for one.');
+      else students.filter(x => !x.guide.length).forEach(x => problems.push('Student ' + x.n + ' has no review guide, so their copy is the questions only.'));
+    }
     return { students, problems };
   }
 
-  // A student's handout, as HTML for Word and as plain text: test title, name and
-  // date lines, one line of directions, and each question with its label and lines
-  // to write on. Several students: one per page. The student's name is added here,
-  // on the teacher's computer; it was never in the prompt.
-  //   handouts([{ name, n, questions }], { title, style, lines })  ->  { html, text }
-  function handouts(list, options) {
+  // A student's handout: page 1 is the test title, name and date lines, one line of
+  // directions, and each question with its label and lines to write on; page 2, when
+  // the AI wrote one, is the review guide (Jeff, 2026-12-04). Several students: each
+  // starts on a new page. The student's name is added here, on the teacher's computer;
+  // it was never in the prompt. One list of blocks is drawn three ways, as HTML for
+  // Word's clipboard, as plain text, and as a Word file, so the three cannot disagree.
+  //   handouts([{ name, n, questions, guide }], { title, style, lines })  ->  { html, text, title, directions, guideTitle, guideDirections }
+  //   wordFile(same arguments)                                            ->  Uint8Array, a .docx
+  function sheetText(options) {
     const o = options || {};
     const style = o.style === 'corrections' ? 'corrections' : 'retake';
-    const lines = Math.max(0, Math.min(15, o.lines == null ? 6 : Number(o.lines) || 0));
-    const title = String(o.title || 'Test') + (style === 'corrections' ? ': Test Corrections' : ': Retake');
-    const directions = style === 'corrections'
-      ? 'For each question, explain in your own words why your first answer was not the best answer, and what idea the best answer depends on.'
-      : 'Answer each question in a short paragraph. Use specific evidence.';
+    const base = String(o.title || 'Test');
+    return {
+      style,
+      title: base + (style === 'corrections' ? ': Test Corrections' : ': Retake'),
+      directions: style === 'corrections'
+        ? 'For each question, explain in your own words why your first answer was not the best answer, and what idea the best answer depends on.'
+        : 'Answer each question in a short paragraph. Use specific evidence.',
+      guideTitle: base + ': Review Guide',
+      guideDirections: style === 'corrections'
+        ? 'Study these before you write your corrections. Use your notes and the reading to explain each key idea and term, then try the practice questions.'
+        : 'Study these before your retake. Use your notes and the reading to explain each key idea and term, then try the practice questions.'
+    };
+  }
+  // Writing lines under each question. Unless the teacher sets a number, as many as
+  // fit, up to six, so the questions stay on page 1 and the guide starts on page 2: a
+  // letter page holds about 31 writing lines once the heading and questions are on it.
+  function linesFor(options, count) {
+    const o = options || {};
+    if (o.lines != null) return Math.max(0, Math.min(15, Number(o.lines) || 0));
+    return Math.max(2, Math.min(6, Math.floor((31 - 2.2 * count) / Math.max(1, count))));
+  }
+  function blocks(list, options) {
+    const s = sheetText(options);
+    const pages = [];
+    list.forEach(st => {
+      s.lines = linesFor(options, (st.questions || []).length);
+      const p1 = [{ k: 'title', text: s.title }, { k: 'name', name: st.name || '' }, { k: 'dir', text: s.directions }];
+      (st.questions || []).forEach((q, i) => {
+        p1.push({ k: 'q', num: i + 1, label: q.label || '', text: q.text });
+        for (let j = 0; j < s.lines; j++) p1.push({ k: 'rule' });
+      });
+      pages.push(p1);
+      const guide = (st.guide || []).filter(t => t.title || t.ideas.length || t.terms || t.practice);
+      if (!guide.length) return;
+      const p2 = [{ k: 'title', text: s.guideTitle }, { k: 'name', name: st.name || '' }, { k: 'dir', text: s.guideDirections }];
+      guide.forEach(t => {
+        p2.push({ k: 'topic', label: t.label || '', text: t.title || '' });
+        if (t.ideas.length) { p2.push({ k: 'field', head: 'Key ideas', text: '' }); t.ideas.forEach(x => p2.push({ k: 'bullet', text: x })); }
+        if (t.terms) p2.push({ k: 'field', head: 'Key terms', text: t.terms });
+        if (t.practice) { p2.push({ k: 'field', head: 'Practice question', text: t.practice }); p2.push({ k: 'rule' }); p2.push({ k: 'rule' }); }
+      });
+      pages.push(p2);
+    });
+    return { s, pages };
+  }
+  function handouts(list, options) {
+    const { s, pages } = blocks(list, options);
     const h = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const rule = '_'.repeat(78);
     const font = 'font-family:Calibri,Arial,sans-serif;';
-    const pages = list.map((st, i) => {
-      const qs = st.questions.map((q, k) => '<p style="' + font + 'font-size:12pt;margin:14pt 0 4pt"><b>' + (k + 1) + '.</b> '
-        + (q.label ? '<span style="font-size:9pt;color:#555555">[' + h(q.label) + ']</span> ' : '') + h(q.text) + '</p>'
-        + Array.from({ length: lines }, () => '<p style="' + font + 'font-size:12pt;margin:0;line-height:22pt;color:#999999">' + rule + '</p>').join('')).join('');
-      return (i ? '<br clear="all" style="page-break-before:always">' : '')
-        + '<p style="' + font + 'font-size:16pt;font-weight:bold;margin:0 0 6pt">' + h(title) + '</p>'
-        + '<p style="' + font + 'font-size:12pt;margin:0 0 4pt">Name: ' + (st.name ? '<b>' + h(st.name) + '</b>' : '_______________________________') + '&nbsp;&nbsp;&nbsp;&nbsp;Date: ______________</p>'
-        + '<p style="' + font + 'font-size:11pt;font-style:italic;margin:0 0 6pt">' + h(directions) + '</p>' + qs;
+    const html1 = b => {
+      switch (b.k) {
+        case 'title': return '<p style="' + font + 'font-size:16pt;font-weight:bold;margin:0 0 6pt">' + h(b.text) + '</p>';
+        case 'name': return '<p style="' + font + 'font-size:12pt;margin:0 0 4pt">Name: ' + (b.name ? '<b>' + h(b.name) + '</b>' : '_______________________________') + '&nbsp;&nbsp;&nbsp;&nbsp;Date: ______________</p>';
+        case 'dir': return '<p style="' + font + 'font-size:11pt;font-style:italic;margin:0 0 6pt">' + h(b.text) + '</p>';
+        case 'q': return '<p style="' + font + 'font-size:12pt;margin:14pt 0 4pt"><b>' + b.num + '.</b> ' + (b.label ? '<span style="font-size:9pt;color:#555555">[' + h(b.label) + ']</span> ' : '') + h(b.text) + '</p>';
+        case 'rule': return '<p style="' + font + 'font-size:12pt;margin:0;line-height:22pt;color:#999999">' + rule + '</p>';
+        case 'topic': return '<p style="' + font + 'font-size:13pt;font-weight:bold;margin:14pt 0 4pt">' + (b.label ? '[' + h(b.label) + '] ' : '') + h(b.text) + '</p>';
+        case 'field': return '<p style="' + font + 'font-size:12pt;margin:4pt 0 2pt"><b>' + h(b.head) + ':</b>' + (b.text ? ' ' + h(b.text) : '') + '</p>';
+        case 'bullet': return '<p style="' + font + 'font-size:12pt;margin:0 0 2pt 18pt">&bull; ' + h(b.text) + '</p>';
+        default: return '';
+      }
+    };
+    const html = '<html><body>' + pages.map((p, i) => (i ? '<br clear="all" style="page-break-before:always">' : '') + p.map(html1).join('')).join('') + '</body></html>';
+    const text1 = b => {
+      switch (b.k) {
+        case 'title': case 'dir': return b.text;
+        case 'name': return 'Name: ' + (b.name || '______________________') + '    Date: ____________';
+        case 'q': return '\n' + b.num + '. ' + (b.label ? '[' + b.label + '] ' : '') + b.text;
+        case 'rule': return rule;
+        case 'topic': return '\n' + (b.label ? '[' + b.label + '] ' : '') + b.text;
+        case 'field': return b.head + ':' + (b.text ? ' ' + b.text : '');
+        case 'bullet': return '  - ' + b.text;
+        default: return '';
+      }
+    };
+    const text = pages.map(p => p.map(text1).join('\n') + '\n').join('\n\f\n');
+    return { html, text, title: s.title, directions: s.directions, guideTitle: s.guideTitle, guideDirections: s.guideDirections };
+  }
+
+  // The Word file: a real .docx, built here with no library and no network. A .docx
+  // is a zip of a few XML files; this writes them uncompressed ("stored"), which Word
+  // reads like any other. Letter paper, one-inch margins, Calibri.
+  function xmlText(x) {
+    return String(x == null ? '' : x).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function wordFile(list, options) {
+    const { pages } = blocks(list, options);
+    const run = (text, r) => '<w:r>' + (r ? '<w:rPr>' + r + '</w:rPr>' : '') + '<w:t xml:space="preserve">' + xmlText(text) + '</w:t></w:r>';
+    const para = (pPr, runs) => '<w:p><w:pPr>' + pPr + '</w:pPr>' + runs + '</w:p>';
+    const sp = (before, after) => '<w:spacing w:before="' + before + '" w:after="' + after + '"/>';
+    const body = [];
+    pages.forEach((p, i) => p.forEach((b, j) => {
+      const brk = i && !j ? '<w:pageBreakBefore/>' : '';
+      switch (b.k) {
+        case 'title': body.push(para(brk + sp(0, 120), run(b.text, '<w:b/><w:sz w:val="32"/>'))); break;
+        case 'name': body.push(para(brk + sp(0, 80), run('Name: ') + (b.name ? run(b.name, '<w:b/>') : run('_______________________________')) + run('    Date: ______________'))); break;
+        case 'dir': body.push(para(brk + sp(0, 120), run(b.text, '<w:i/><w:sz w:val="22"/>'))); break;
+        case 'q': body.push(para(brk + '<w:keepNext/>' + sp(280, 80), run(b.num + '. ', '<w:b/>') + (b.label ? run('[' + b.label + '] ', '<w:color w:val="555555"/><w:sz w:val="18"/>') : '') + run(b.text))); break;
+        // A writing line: a tab out to the right margin with an underscore leader.
+        case 'rule': body.push('<w:p><w:pPr>' + brk + '<w:tabs><w:tab w:val="right" w:leader="underscore" w:pos="9360"/></w:tabs><w:spacing w:before="0" w:after="0" w:line="440" w:lineRule="exact"/></w:pPr><w:r><w:rPr><w:color w:val="999999"/></w:rPr><w:tab/></w:r></w:p>'); break;
+        case 'topic': body.push(para(brk + '<w:keepNext/>' + sp(280, 80), run((b.label ? '[' + b.label + '] ' : '') + b.text, '<w:b/><w:sz w:val="26"/>'))); break;
+        case 'field': body.push(para(brk + '<w:keepNext/>' + sp(80, 40), run(b.head + ':', '<w:b/>') + (b.text ? run(' ' + b.text) : ''))); break;
+        case 'bullet': body.push(para(brk + '<w:ind w:left="540" w:hanging="220"/>' + sp(0, 40), run('• ' + b.text))); break;
+      }
+    }));
+    const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+    const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+    const files = [
+      ['[Content_Types].xml', head + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'],
+      ['_rels/.rels', head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + R + '/officeDocument" Target="word/document.xml"/></Relationships>'],
+      ['word/_rels/document.xml.rels', head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + R + '/styles" Target="styles.xml"/></Relationships>'],
+      ['word/styles.xml', head + '<w:styles xmlns:w="' + W + '"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>'],
+      ['word/document.xml', head + '<w:document xmlns:w="' + W + '" xmlns:r="' + R + '"><w:body>' + body.join('')
+        + '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>']
+    ];
+    return zipStore(files);
+  }
+  // A zip with every file stored, not compressed: the smallest correct zip writer.
+  let crcTable = null;
+  function crc32(bytes) {
+    if (!crcTable) {
+      crcTable = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; crcTable[i] = c >>> 0; }
+    }
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  function zipStore(files) {
+    const enc = new TextEncoder();
+    const parts = [];
+    const central = [];
+    let offset = 0;
+    const DATE = 33; // 1980-01-01: a fixed date, so the same handout gives the same bytes
+    files.forEach(([name, text]) => {
+      const nm = enc.encode(name);
+      const data = enc.encode(text);
+      const crc = crc32(data);
+      const local = new DataView(new ArrayBuffer(30));
+      [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, 0, 2], [10, 0, 2], [12, DATE, 2], [14, crc, 4], [18, data.length, 4], [22, data.length, 4], [26, nm.length, 2], [28, 0, 2]]
+        .forEach(([at, v, size]) => size === 4 ? local.setUint32(at, v, true) : local.setUint16(at, v, true));
+      const cen = new DataView(new ArrayBuffer(46));
+      [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, 0, 2], [12, 0, 2], [14, DATE, 2], [16, crc, 4], [20, data.length, 4], [24, data.length, 4], [28, nm.length, 2], [30, 0, 2], [32, 0, 2], [34, 0, 2], [36, 0, 2], [38, 0, 4], [42, offset, 4]]
+        .forEach(([at, v, size]) => size === 4 ? cen.setUint32(at, v, true) : cen.setUint16(at, v, true));
+      parts.push(new Uint8Array(local.buffer), nm, data);
+      central.push(new Uint8Array(cen.buffer), nm);
+      offset += 30 + nm.length + data.length;
     });
-    const html = '<html><body>' + pages.join('') + '</body></html>';
-    const text = list.map(st => [title, 'Name: ' + (st.name || '______________________') + '    Date: ____________', directions, '',
-      ...st.questions.map((q, k) => (k + 1) + '. ' + (q.label ? '[' + q.label + '] ' : '') + q.text + '\n' + Array.from({ length: lines }, () => rule).join('\n') + '\n')].join('\n')).join('\n\f\n');
-    return { html, text, title, directions };
+    const cenSize = central.reduce((n, b) => n + b.length, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    [[0, 0x06054b50, 4], [4, 0, 2], [6, 0, 2], [8, files.length, 2], [10, files.length, 2], [12, cenSize, 4], [16, offset, 4], [20, 0, 2]]
+      .forEach(([at, v, size]) => size === 4 ? end.setUint32(at, v, true) : end.setUint16(at, v, true));
+    const all = parts.concat(central, [new Uint8Array(end.buffer)]);
+    const out = new Uint8Array(all.reduce((n, b) => n + b.length, 0));
+    let at = 0;
+    all.forEach(b => { out.set(b, at); at += b.length; });
+    return out;
   }
 
   return { VERSION, MAP_FORMAT, MAP_FORMATS, BY_LABEL, parseCsv, csvCell, norm, plain, display, parseMap, readExport, combineExports, match, mapFromExport,
     parseStandards, tagPrompt, parseTags, buildMap, analyze, planText, planCsv, reportRows, reportCsv, MIN_QUESTIONS, coverage, coverageCsv,
-    retakePrompt, classPrompt, parseAiAnswer, handouts };
+    retakePrompt, classPrompt, parseAiAnswer, handouts, wordFile };
 });

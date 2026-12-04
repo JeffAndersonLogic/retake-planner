@@ -270,7 +270,12 @@ table.compare tr.avg th,table.compare tr.avg td{background:var(--inset);font-wei
 .sheet ol{margin:6px 0 0;padding-left:22px;display:grid;gap:14px}
 .sheet .sheet-label{font-size:11px;color:#555}
 .sheet .sheet-lines{display:block;height:126px;margin-top:6px;background:repeating-linear-gradient(to bottom,transparent 0 20px,#bbb 20px 21px)}
-@media print{.handout-tools textarea,.handout-tools .row,#handout-status{display:none!important}.handout{border:0;padding:0;break-after:page}.handout .target-head{display:none}.sheet{border:0;padding:0}}
+.sheets{display:grid;gap:12px}
+.sheet .sheet-page{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#666}
+.sheet .guide-topic{display:grid;gap:3px;margin-top:10px}
+.sheet .guide-head{font-size:16px;font-weight:700}
+.sheet ul{margin:0;padding-left:22px}
+@media print{.handout-tools textarea,.handout-tools .row,#handout-status{display:none!important}.handout{border:0;padding:0;break-after:page}.handout .target-head{display:none}.sheet{border:0;padding:0}.sheet-guide{break-before:page}.sheet .sheet-page{display:none}}
 
 /* the MagicSchool button (2026-11-27): MagicSchool's own wordmark, unedited, on paper
    with a purple edge; the wordmark is decoration, the words say what the button does */

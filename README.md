@@ -45,12 +45,17 @@ one time.
      read and edit them before a student sees them.
    - **Same retake:** students who missed exactly the same topics.
    - **Student copies** (at the bottom of Retake questions): paste the AI's answer back, for one
-     student or the whole class. The planner keeps only the STUDENT COPY part of each answer, adds
-     the student's name on your computer (it was never in the prompt), and makes one page per
-     student: test title, name and date, a line of directions, each question with its topic label
-     and lines to write on. **Copy for Word** copies one student's page with its formatting; **Copy
-     all for Word** copies every page, each starting a new page in Word. **Print this view** prints
-     one per page.
+     student or the whole class. The prompt asks the AI for two parts per student, the STUDENT
+     COPY (the questions) and a REVIEW GUIDE (for each topic: key ideas, key terms and one
+     practice question), and no teacher notes. The planner keeps those two parts, drops anything
+     that reads like an answer, adds the student's name on your computer (it was never in the
+     prompt), and makes a two-page document per student (since 1.7.0). **Page 1** is the
+     questions: test title, name and date, a line of directions, each question with its topic
+     label and lines to write on (as many as fit, so the questions stay on one page). **Page 2**
+     is the review guide. **Download Word file** saves one student's document as a .docx;
+     **Download all as one Word file** saves every student's pages in one .docx. **Copy for
+     Word** and **Copy all for Word** copy the same pages to paste into Word instead. **Print
+     this view** prints them too.
 4. **Group by** topic (the default), learning target, or question.
 5. **Sort students by** class, name, or score (lowest first). The same order is used on every view.
 

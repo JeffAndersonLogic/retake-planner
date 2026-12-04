@@ -28,6 +28,8 @@
  *   - projector safe leaves no student name and no question or answer wording on
  *     the results, and turning it off brings the names back (the check can fail);
  *   - the downloaded plan is a CSV with one row per student per target;
+ *   - the AI's answer pasted back makes a two-page copy per student (the questions, then
+ *     the review guide), with no teacher notes, copied for Word and downloaded as a .docx;
  *   - "missed most" never lists more students than "missed any";
  *   - no console error and no security-policy violation;
  *   - it fits a phone without sideways scrolling;
@@ -477,27 +479,41 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
     await page.click('#tab-heat');
   });
 
-  await check('student copies: the AI\'s answer pasted back becomes a named handout per student, copied for Word', async () => {
+  await check('student copies: the AI\'s answer pasted back becomes a named two-page handout per student, copied for Word and downloaded as a Word file', async () => {
     await page.click('#clear');
     await page.click('#demo');
     await page.waitForSelector('#results:not([hidden])');
     await page.click('#tab-prompts');
     const cards = await page.$$eval('#view-prompts .prompt .lt', els => els.slice(0, 2).map(e => e.textContent));
     const who = cards.map(c => ({ n: Number(/Student (\d+)/.exec(c)[1]), name: c.split(' · ')[1] }));
-    const answer = who.map(w => '### === STUDENT COPY: Student ' + w.n + ' ===\n**1.** [Topic D.1] Invented question one for ' + w.n + '.\n2. Invented question two.\n\n=== TEACHER NOTES: Student ' + w.n + ' ===\n1. What a strong answer includes: TEACHER-ONLY').join('\n\n');
+    const answer = who.map(w => '### === STUDENT COPY: Student ' + w.n + ' ===\n**1.** [Topic D.1] Invented question one for ' + w.n + '.\n2. Invented question two.\n\n'
+      + '### === REVIEW GUIDE: Student ' + w.n + ' ===\n**[Topic D.1] Invented Topic**\nKey ideas:\n- Invented idea for ' + w.n + '.\nKey terms: alpha, beta\nPractice question: Invented practice?\nAnswer: TEACHER-ONLY\n\n'
+      + '=== TEACHER NOTES: Student ' + w.n + ' ===\n1. What a strong answer includes: TEACHER-ONLY').join('\n\n');
     await page.fill('#ai-answer', answer);
     await page.click('#make-handouts');
     assert(await page.locator('#handouts .handout').count() === 2, 'two student copies');
     const shown = await page.$$eval('#handouts .handout .lt', els => els.map(e => e.textContent));
     who.forEach((w, i) => assert(shown[i] === 'Student ' + w.n + ' · ' + w.name, 'name added: ' + shown[i]));
     assert(!/TEACHER-ONLY/.test(await page.locator('#handouts').textContent()), 'a teacher note reached a student copy');
+    assert(await page.locator('#handouts .handout .sheet-guide').count() === 2, 'each copy shows page 2, the review guide');
+    assert(/Invented idea for/.test(await page.locator('#handouts .sheet-guide').first().textContent()), 'the guide shows its key ideas');
+    // The Word file: made in the tab, a real .docx, named by number and never by name.
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#handouts .download-handout').first().click()]);
+    assert(/-Retake-Student-\d+\.docx$/.test(dl.suggestedFilename()) && !who.some(w => dl.suggestedFilename().includes(w.name.split(' ')[0])), 'Word file name: ' + dl.suggestedFilename());
+    const docx = fs.readFileSync(await dl.path());
+    assert(docx.slice(0, 2).toString() === 'PK', 'the download is a zip');
+    const docXml = docx.toString('utf8');
+    assert(docXml.includes(who[0].name) && /Review Guide/.test(docXml) && /pageBreakBefore/.test(docXml) && !/TEACHER-ONLY/.test(docXml), 'the Word file: the name, two pages, no teacher notes');
+    const [all] = await Promise.all([page.waitForEvent('download'), page.click('#download-handouts')]);
+    const allXml = fs.readFileSync(await all.path()).toString('utf8');
+    assert(/-All-Students\.docx$/.test(all.suggestedFilename()) && who.every(w => allXml.includes(w.name)) && (allXml.match(/pageBreakBefore/g) || []).length === 3, 'one Word file for everyone, two pages each');
     await page.click('#copy-handouts');
     // The copy finishes after the click returns; the button says which way it went.
     await page.waitForFunction(() => /Copied|Selected/.test(document.getElementById('copy-handouts').textContent));
     assert(await page.locator('#copy-handouts').textContent() === 'Copied', 'the formatted copy fell back to selecting');
     const html = await page.evaluate(async () => { const items = await navigator.clipboard.read(); const b = await items[0].getType('text/html'); return b.text(); });
     who.forEach(w => assert(html.includes(w.name), 'the copy names ' + w.name));
-    assert(/page-break-before:always/.test(html) && /\[Topic D\.1\]/.test(html) && !/TEACHER-ONLY/.test(html), 'Word copy: one page each, labels, no teacher notes');
+    assert((html.match(/page-break-before:always/g) || []).length === 3 && /\[Topic D\.1\]/.test(html) && /Review Guide/.test(html) && !/TEACHER-ONLY/.test(html), 'Word copy: two pages each, labels, the guide, no teacher notes');
     // Projector safe: no copy, no name.
     await page.click('#names button[data-v="anon"]');
     const text = await allResultsText();

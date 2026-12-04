@@ -735,23 +735,28 @@ const AI_ANSWER = [
   '=== TEACHER NOTES: Student 4 ===', '1. SECRET-NOTE three'
 ].join('\n');
 
-ok('a retake prompt asks for a student copy and teacher notes under fixed headings, with topic labels', () => {
+ok('a retake prompt asks for a student copy and a review guide under fixed headings, no teacher notes, with topic labels', () => {
   const { a } = run(wide(), {}, topicMap());
   const ben = a.students.find(s => s.name === 'Ben Invented');
   const p = E.retakePrompt(a, ben, {});
   assert.ok(p.includes('=== STUDENT COPY: Student ' + ben.n + ' ==='), 'student copy heading');
-  assert.ok(p.includes('=== TEACHER NOTES: Student ' + ben.n + ' ==='), 'teacher notes heading');
+  assert.ok(p.includes('=== REVIEW GUIDE: Student ' + ben.n + ' ==='), 'review guide heading');
+  assert.ok(!/TEACHER NOTES/.test(p), 'teacher notes are no longer asked for (Jeff, 2026-12-04)');
+  assert.ok(/Key ideas:/.test(p) && /Key terms:/.test(p) && /Practice question:/.test(p) && /must not give the answers/.test(p), 'the guide\'s four lines, and no answers');
+  assert.ok(p.indexOf('STUDENT COPY') < p.indexOf('REVIEW GUIDE'), 'questions first, guide second');
+  assert.ok(/before they take the retake/.test(p) && /before they write their test corrections/.test(E.retakePrompt(a, ben, { style: 'corrections' })), 'the guide names what it prepares for');
   assert.ok(/in square brackets.*\[Topic Z\.1\]/.test(p), 'topic label asked for');
   const all = E.classPrompt(a, {});
   assert.ok(all.includes('=== STUDENT COPY: Student N ===') && /N is the student's number/.test(all));
   const k = E.mapFromExport(E.readExport(wide()));
   const keyless = E.analyze(k.map, E.readExport(wide()), k.matched, {});
   assert.ok(!/square brackets/.test(E.retakePrompt(keyless, keyless.students[1], {})), 'negative control: no topic label without a map');
+  assert.ok(/Focus: a short name/.test(E.retakePrompt(keyless, keyless.students[1], {})) && !/Focus:/.test(p), 'without labels, the guide names each idea with Focus:');
 });
 
 ok('the AI\'s answer: only the student copies, numbered questions and labels, no teacher notes', () => {
   const r = E.parseAiAnswer(AI_ANSWER);
-  assert.deepStrictEqual(r.problems, []);
+  assert.deepStrictEqual(r.problems, ['No "REVIEW GUIDE" part was found, so each copy is the questions only. Prompts written by this version ask for one.']);
   assert.deepStrictEqual(r.students.map(x => x.n), [2, 4]);
   assert.deepStrictEqual(r.students[0].questions, [
     { text: 'Explain one way the first idea changed things.', label: 'Topic Z.1' },
@@ -782,6 +787,117 @@ ok('a handout: title, name, date, directions, labels, writing lines; one page pe
   assert.ok(docs.html.includes('[Topic Z.2]') && docs.html.includes('Date:') && /short paragraph/.test(docs.html));
   assert.ok(/Name: _{10,}/.test(docs.text), 'no name: a line to write it on');
   assert.ok(/Test Corrections/.test(E.handouts([{ n: 1, questions: [{ text: 'x', label: '' }] }], { title: 'T', style: 'corrections' }).html));
+});
+
+/* ── 2026-12-04: page 2, the review guide, and the Word file ───────────── */
+
+// An answer to the 1.7.0 prompt, decorated the way chat AIs decorate one, with an
+// answer, a teacher note and an answer key that must never reach a student.
+const AI_GUIDED = [
+  '### === STUDENT COPY: Student 2 ===',
+  '**1.** [Topic Z.1] Explain one way the first idea changed things.',
+  '**2.** [Topic Z.2] Compare the two cases.', '',
+  '### === REVIEW GUIDE: Student 2 ===',
+  '**[Topic Z.1] The First Idea**',
+  '**Key ideas:**', '- The first idea spread along trade routes.', '- Rulers adopted it & changed laws.',
+  '**Key terms:** route, decree, reform',
+  '**Practice question:** Why did rulers adopt the first idea?',
+  'Answer: SECRET-ANSWER because it paid', '- SECRET-ANSWER bullet under the answer', '',
+  '(Topic Z.2) The Two Cases',
+  'Key ideas:', '* Both cases began with a shortage.',
+  'Key terms: shortage, <b>price</b>',
+  'Practice question: What did the two cases share?',
+  'Sample answer: SECRET-ANSWER a shortage', '',
+  '=== TEACHER NOTES: Student 2 ===', '1. SECRET-NOTE', '',
+  '=== STUDENT COPY: Student 4 ===', '1. [Topic Z.1] Describe the second idea.', '',
+  '=== REVIEW GUIDE: Student 4 ===', '[Topic Z.1] The Second Idea', 'Key ideas:', '- It came later.', 'Key terms: later', 'Practice question: When did it come?', '',
+  '=== ANSWER KEY: Student 4 ===', '1. SECRET-KEY'
+].join('\n');
+
+ok('the AI\'s answer: each student\'s review guide, topic by topic, with no answers, notes or key', () => {
+  const r = E.parseAiAnswer(AI_GUIDED);
+  assert.deepStrictEqual(r.problems, []);
+  assert.deepStrictEqual(r.students.map(x => x.n + ':' + x.questions.length + ':' + x.guide.length), ['2:2:2', '4:1:1']);
+  assert.deepStrictEqual(r.students[0].guide[0], { label: 'Topic Z.1', title: 'The First Idea', ideas: ['The first idea spread along trade routes.', 'Rulers adopted it & changed laws.'], terms: 'route, decree, reform', practice: 'Why did rulers adopt the first idea?' });
+  assert.deepStrictEqual(r.students[0].guide[1], { label: 'Topic Z.2', title: 'The Two Cases', ideas: ['Both cases began with a shortage.'], terms: 'shortage, <b>price</b>', practice: 'What did the two cases share?' });
+  assert.ok(!/SECRET/.test(JSON.stringify(r)), 'an answer, a teacher note or the key reached a student');
+  // Negative control: the same lines without their "Answer:" lead-in are kept, so the check can fail.
+  assert.ok(/SECRET-ANSWER/.test(JSON.stringify(E.parseAiAnswer(AI_GUIDED.replace('Answer: SECRET', 'SECRET')))), 'negative control');
+});
+
+ok('a missing review guide is reported, and an orphan guide is left out', () => {
+  const one = E.parseAiAnswer(AI_GUIDED.replace('=== REVIEW GUIDE: Student 4 ===', '=== TEACHER NOTES: Student 4 ==='));
+  assert.deepStrictEqual(one.problems, ['Student 4 has no review guide, so their copy is the questions only.']);
+  const orphan = E.parseAiAnswer(AI_GUIDED + '\n=== REVIEW GUIDE: Student 9 ===\n[Topic Z.1] Orphan');
+  assert.deepStrictEqual(orphan.problems, ['Student 9 has a review guide but no questions, so it was left out.']);
+  assert.ok(!/Orphan/.test(JSON.stringify(orphan.students)));
+  const single = E.parseAiAnswer('=== STUDENT COPY ===\n1. One?\n=== REVIEW GUIDE ===\nFocus: The idea\nKey terms: a, b', { n: 7 });
+  assert.deepStrictEqual(single.students.map(x => x.n + ':' + x.guide.map(t => t.title + '|' + t.terms)), ['7:The idea|a, b'], 'one student, headings with no number');
+});
+
+ok('a handout: page 1 the questions, page 2 the review guide, a new page for every student', () => {
+  const r = E.parseAiAnswer(AI_GUIDED);
+  const list = [{ name: 'Ann <i>Invented</i>', n: 2, questions: r.students[0].questions, guide: r.students[0].guide }, { name: '', n: 4, questions: r.students[1].questions, guide: r.students[1].guide }];
+  const docs = E.handouts(list, { title: 'Invented Test', style: 'retake', lines: 3 });
+  assert.strictEqual((docs.html.match(/page-break-before:always/g) || []).length, 3, 'two students, two pages each: three page breaks');
+  const pages = docs.html.split('page-break-before:always');
+  assert.ok(/Invented Test: Retake/.test(pages[0]) && /Explain one way/.test(pages[0]) && !/Review Guide/.test(pages[0]), 'page 1 is the questions only');
+  assert.ok(/Invented Test: Review Guide/.test(pages[1]) && /Key ideas/.test(pages[1]) && /Practice question:/.test(pages[1]) && !/Explain one way/.test(pages[1]), 'page 2 is the guide only');
+  assert.ok(/Ann &lt;i&gt;Invented&lt;\/i&gt;/.test(pages[1]) && /&lt;b&gt;price/.test(pages[1]) && !/<b>price/.test(docs.html), 'escaped on the guide too');
+  assert.strictEqual(docs.text.split('\f').length, 4, 'the text has four pages');
+  // Negative control: with no guide, one page per student, as before.
+  assert.strictEqual((E.handouts(list.map(x => ({ ...x, guide: [] })), { title: 'T' }).html.match(/page-break-before:always/g) || []).length, 1);
+});
+
+ok('writing lines: as many as fit, so the questions stay on page 1, unless the teacher sets a number', () => {
+  const lines = n => (E.handouts([{ n: 1, questions: Array.from({ length: n }, (_, i) => ({ text: 'Q' + i, label: '' })) }], { title: 'T' }).html.match(/_{78}/g) || []).length / n;
+  assert.deepStrictEqual([1, 3, 4, 5, 6, 10].map(lines), [6, 6, 5, 4, 2, 2]);
+  assert.strictEqual((E.handouts([{ n: 1, questions: [{ text: 'x', label: '' }] }], { title: 'T', lines: 9 }).html.match(/_{78}/g) || []).length, 9, 'a set number wins');
+});
+
+// Reads a stored (uncompressed) zip with nothing but the format, and checks each
+// file's CRC with Node's own zlib, so the writer is checked by something it does not share.
+function unzip(bytes) {
+  const b = Buffer.from(bytes);
+  const end = b.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  assert.ok(end > 0, 'no end of central directory');
+  const count = b.readUInt16LE(end + 10);
+  let at = b.readUInt32LE(end + 16);
+  const files = {};
+  for (let i = 0; i < count; i++) {
+    assert.strictEqual(b.readUInt32LE(at), 0x02014b50, 'central directory entry');
+    const method = b.readUInt16LE(at + 10), crc = b.readUInt32LE(at + 16), size = b.readUInt32LE(at + 20), nlen = b.readUInt16LE(at + 28), xlen = b.readUInt16LE(at + 30), clen = b.readUInt16LE(at + 32), local = b.readUInt32LE(at + 42);
+    const name = b.toString('utf8', at + 46, at + 46 + nlen);
+    assert.strictEqual(method, 0, 'stored');
+    assert.strictEqual(b.readUInt32LE(local), 0x04034b50, 'local header for ' + name);
+    const start = local + 30 + b.readUInt16LE(local + 26) + b.readUInt16LE(local + 28);
+    const data = b.subarray(start, start + size);
+    assert.strictEqual(require('zlib').crc32(data), crc, 'CRC of ' + name);
+    files[name] = data.toString('utf8');
+    at += 46 + nlen + xlen + clen;
+  }
+  return files;
+}
+
+ok('the Word file is a real .docx: the same two pages per student, escaped, no answers', () => {
+  const r = E.parseAiAnswer(AI_GUIDED);
+  const list = [{ name: 'Ann & <Co>', n: 2, questions: r.students[0].questions, guide: r.students[0].guide }, { name: '', n: 4, questions: r.students[1].questions, guide: r.students[1].guide }];
+  const bytes = E.wordFile(list, { title: 'Invented Test', style: 'retake' });
+  assert.ok(bytes instanceof Uint8Array && bytes[0] === 0x50 && bytes[1] === 0x4b, 'a zip');
+  const f = unzip(bytes);
+  assert.deepStrictEqual(Object.keys(f).sort(), ['[Content_Types].xml', '_rels/.rels', 'word/_rels/document.xml.rels', 'word/document.xml', 'word/styles.xml']);
+  const doc = f['word/document.xml'];
+  assert.strictEqual((doc.match(/<w:pageBreakBefore\/>/g) || []).length, 3, 'three page breaks: two pages each');
+  const text = doc.replace(/<w:tab\/>/g, '\t').replace(/<[^>]+>/g, '');
+  assert.ok(text.indexOf('Invented Test: Retake') < text.indexOf('Explain one way') && text.indexOf('Explain one way') < text.indexOf('Invented Test: Review Guide'), 'questions, then the guide');
+  assert.ok(doc.includes('Ann &amp; &lt;Co&gt;') && !doc.includes('<Co>') && doc.includes('&lt;b&gt;price'), 'escaped');
+  assert.ok(!/SECRET/.test(doc), 'no answer, note or key');
+  assert.ok(/w:leader="underscore"/.test(doc), 'writing lines');
+  assert.deepStrictEqual(Array.from(E.wordFile(list, { title: 'Invented Test' })), Array.from(bytes), 'the same handout gives the same bytes');
+  // Negative controls: a corrupted byte fails the CRC, and no guide means no second page.
+  const bad = Uint8Array.from(bytes); bad[bad.indexOf(0x3c) + 5] ^= 1;
+  assert.throws(() => unzip(bad), /CRC/);
+  assert.strictEqual((unzip(E.wordFile([{ n: 1, questions: [{ text: 'x', label: '' }] }], { title: 'T' }))['word/document.xml'].match(/pageBreakBefore/g) || []).length, 0);
 });
 
 console.log(failed ? `\n${failed} failed` : '\nAll checks passed.');

@@ -520,19 +520,19 @@
   // student copies, each with the student's name added here and never sent anywhere.
   function drawHandouts(a) {
     // On the projector nothing here is drawn at all: the copies hold names and questions.
-    if (state.anon) { $('ai-who').innerHTML = ''; $('handouts').innerHTML = ''; $('handout-status').innerHTML = ''; model.handouts = null; return; }
+    if (state.anon) { $('ai-who').innerHTML = ''; $('handouts').innerHTML = ''; $('handout-status').innerHTML = ''; $('download-handouts').hidden = true; model.handouts = null; return; }
     const opts = { style: state.style, count: state.count };
     const people = ordered(a).filter(s => E.retakePrompt(a, s, opts));
     $('ai-who').innerHTML = '<option value="">Read the student numbers in it</option>'
       + people.map(s => '<option value="' + s.n + '"' + (String(s.n) === state.aiWho ? ' selected' : '') + '>Student ' + s.n + (s.name && !/^Student \d+$/.test(s.name) ? ' · ' + esc(s.name) : '') + '</option>').join('');
     const list = $('handouts');
-    if (!state.made || !state.aiText.trim()) { list.innerHTML = ''; $('handout-status').innerHTML = ''; $('copy-handouts').hidden = true; $('clear-handouts').hidden = !state.aiText; model.handouts = null; return; }
+    if (!state.made || !state.aiText.trim()) { list.innerHTML = ''; $('handout-status').innerHTML = ''; $('copy-handouts').hidden = true; $('download-handouts').hidden = true; $('clear-handouts').hidden = !state.aiText; model.handouts = null; return; }
     const parsed = E.parseAiAnswer(state.aiText, { n: state.aiWho || null });
     const byN = new Map((a.everyone || a.students).map(s => [s.n, s]));
     const items = parsed.students.map(x => {
       const st = byN.get(x.n);
       const name = st && st.name && !/^Row \d+$/.test(st.name) && !/, Row \d+$/.test(st.name) ? st.name : '';
-      return { n: x.n, name, known: !!st, questions: x.questions };
+      return { n: x.n, name, known: !!st, questions: x.questions, guide: x.guide || [] };
     });
     const problems = parsed.problems.concat(items.filter(x => !x.known).map(x => 'Student ' + x.n + ' is not in these results, so no name was added.'));
     const title = model.map.title || 'Test';
@@ -540,16 +540,36 @@
     $('handout-status').innerHTML = (items.length ? '<div class="notice ok">Made <b>' + items.length + ' student cop' + (items.length === 1 ? 'y' : 'ies') + '</b>. Check each one before it goes to a student.</div>' : '')
       + (problems.length ? '<div class="notice warn"><ul>' + problems.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul></div>' : '');
     $('copy-handouts').hidden = items.length < 2;
+    $('download-handouts').hidden = items.length < 2;
     $('clear-handouts').hidden = false;
     const doc = E.handouts([], { title, style: state.style });
+    const nameLine = x => '<p>Name: ' + (x.name ? '<b>' + esc(x.name) + '</b>' : '______________________') + ' &nbsp; Date: __________</p>';
+    // Page 2, the review guide, when the AI wrote one (Jeff, 2026-12-04).
+    const guide = x => !x.guide.length ? '' : '<div class="sheet sheet-guide"><p class="sheet-page">Page 2</p><p class="sheet-title">' + esc(doc.guideTitle) + '</p>' + nameLine(x) + '<p class="sheet-dir">' + esc(doc.guideDirections) + '</p>'
+      + x.guide.map(t => '<div class="guide-topic"><p class="guide-head">' + (t.label ? '[' + esc(t.label) + '] ' : '') + esc(t.title) + '</p>'
+        + (t.ideas.length ? '<p><b>Key ideas:</b></p><ul>' + t.ideas.map(i => '<li>' + esc(i) + '</li>').join('') + '</ul>' : '')
+        + (t.terms ? '<p><b>Key terms:</b> ' + esc(t.terms) + '</p>' : '')
+        + (t.practice ? '<p><b>Practice question:</b> ' + esc(t.practice) + '</p>' : '') + '</div>').join('') + '</div>';
     list.innerHTML = items.map((x, i) => '<article class="handout" data-i="' + i + '"><div class="target-head"><span class="lt">Student ' + x.n + (x.name ? ' · ' + esc(x.name) : '') + '</span>'
-      + '<button class="btn primary copy-handout" type="button">Copy for Word</button></div>'
-      + '<div class="sheet"><p class="sheet-title">' + esc(doc.title) + '</p><p>Name: ' + (x.name ? '<b>' + esc(x.name) + '</b>' : '______________________') + ' &nbsp; Date: __________</p><p class="sheet-dir">' + esc(doc.directions) + '</p>'
-      + '<ol>' + x.questions.map(q => '<li>' + (q.label ? '<span class="sheet-label">[' + esc(q.label) + ']</span> ' : '') + esc(q.text) + '<span class="sheet-lines" aria-hidden="true"></span></li>').join('') + '</ol></div></article>').join('');
+      + '<span class="row"><button class="btn primary download-handout" type="button">Download Word file</button><button class="btn copy-handout" type="button">Copy for Word</button></span></div>'
+      + '<div class="sheets"><div class="sheet">' + (x.guide.length ? '<p class="sheet-page">Page 1</p>' : '') + '<p class="sheet-title">' + esc(doc.title) + '</p>' + nameLine(x) + '<p class="sheet-dir">' + esc(doc.directions) + '</p>'
+      + '<ol>' + x.questions.map(q => '<li>' + (q.label ? '<span class="sheet-label">[' + esc(q.label) + ']</span> ' : '') + esc(q.text) + '<span class="sheet-lines" aria-hidden="true"></span></li>').join('') + '</ol></div>' + guide(x) + '</div></article>').join('');
     list.querySelectorAll('.copy-handout').forEach(btn => btn.addEventListener('click', () => {
       const x = model.handouts.items[Number(btn.closest('.handout').dataset.i)];
-      copyRich(E.handouts([x], { title, style: state.style }), btn, btn.closest('.handout').querySelector('.sheet'));
+      copyRich(E.handouts([x], { title, style: state.style }), btn, btn.closest('.handout').querySelector('.sheets'));
     }));
+    list.querySelectorAll('.download-handout').forEach(btn => btn.addEventListener('click', () => {
+      const x = model.handouts.items[Number(btn.closest('.handout').dataset.i)];
+      saveWord([x], 'Student-' + x.n, btn);
+    }));
+  }
+  // The Word file is made here, in the tab, and saved like the CSV downloads: nothing
+  // is sent anywhere. The file name carries the student's number, not their name.
+  function saveWord(items, who, btn) {
+    const h = model.handouts;
+    const kind = h.style === 'corrections' ? '-Corrections-' : '-Retake-';
+    download(E.wordFile(items, { title: h.title, style: h.style }), fileStem(h.title) + kind + who + '.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    if (btn) flash(btn, 'Downloaded');
   }
   // Word takes formatting from the clipboard's HTML. Where the browser will not
   // write HTML, the handout on screen is selected so Ctrl+C copies it, formatting and all.
@@ -814,6 +834,10 @@
   $('copy-handouts').addEventListener('click', () => {
     if (!model || !model.handouts) return;
     copyRich(E.handouts(model.handouts.items, { title: model.handouts.title, style: model.handouts.style }), $('copy-handouts'), $('handouts'));
+  });
+  $('download-handouts').addEventListener('click', () => {
+    if (!model || !model.handouts) return;
+    saveWord(model.handouts.items, 'All-Students', $('download-handouts'));
   });
   $('copy-class').addEventListener('click', () => {
     if (!model || !model.analysis || state.anon) return;
