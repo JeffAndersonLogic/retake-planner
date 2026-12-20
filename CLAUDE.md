@@ -38,10 +38,21 @@ AndersonLogic-OS repository, `04_PRODUCTS/Retake-Planner/`. This repository hold
 
 ## Brand
 
-ANDERSONLOGIC ai: the logo files in `assets/images/brand/andersonlogic/` are cut from the original
-in AndersonLogic-OS `02_BRAND/Logos/` (white and gold artwork, dark grounds only). Palette and type
-are the brand's interim set (tokens at the top of `retake-planner.css`). In text the name is
-`ANDERSON<i>LOGIC</i> ai`.
+ANDERSONLOGIC ai, in the **memo profile** (Jeff, 2026-12-20, version 1.8.0): the look of the GCI
+proposals, from AndersonLogic-OS `02_BRAND/Colors-and-Visual-Standards.md`. Tokens and the
+measured contrast are at the top of `retake-planner.css`; copy from there and from the canonical
+proposal, never from memory. Two adaptations for a working tool, both Jeff's:
+
+- **The title band shrinks** to one row once results are loaded (`body.has-results`, set in
+  `stats()`), so the heat map is on the first screen. The full band shows on the start screen.
+- **Buttons are in sentence case** (EB Garamond); Cinzel capitals are for small labels, table
+  headings and the figures only.
+
+The wordmark on the page is text, `<span class="al-wordmark">ANDERSON<i>LOGIC</i> <span class="ai">ai</span></span>`,
+as in the proposals. The logo files in `assets/images/brand/andersonlogic/` are cut from the
+original in AndersonLogic-OS `02_BRAND/Logos/` (white and gold artwork, dark grounds only); the
+page shows only the favicon, and the app icons are built from the mark. Gold (`--gold`) and Gold
+Deep are never text on a light surface; `--gold-ink` is.
 
 ## Tests
 

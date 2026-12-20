@@ -14,7 +14,7 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MARK = os.path.join(ROOT, 'assets', 'images', 'brand', 'andersonlogic', 'al-logo-mark.png')
 OUT = os.path.join(ROOT, 'assets', 'images', 'app')
-STEEL = (0x17, 0x19, 0x1A, 255)
+STEEL = (0x1A, 0x1C, 0x1D, 255)  # Steel #1A1C1D, the memo profile (2026-12-20)
 
 # (file, size, share of the square the mark's width takes). A maskable icon is cropped
 # to a circle or squircle by the computer, so its mark sits inside the middle 60%.

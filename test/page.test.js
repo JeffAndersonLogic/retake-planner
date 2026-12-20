@@ -6,8 +6,11 @@
  *
  * What it proves:
  *   - the page asks nothing of any host: the only requests are its own four files, its
- *     two brand fonts and its logo images, all on this site, and its security policy refuses anything else (a fetch from the page is
+ *     three brand fonts and its images, all on this site, and its security policy refuses anything else (a fetch from the page is
  *     blocked, which the test proves by trying one);
+ *   - the brand shows (the AndersonLogic memo profile, 1.8.0): the text wordmark in the top
+ *     bar and the footer, and the three faces really load; the title band is full on the
+ *     start screen and one row once results are loaded, and buttons are in sentence case;
  *   - the invented demo loads, matches every question and counts every student;
  *   - the heat map has one row per student and one right-or-wrong square per question,
  *     and its wrong squares agree with By student; the class report groups by topic,
@@ -566,9 +569,12 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
 
   await check('the page reaches nothing but its own files, brand fonts and logo', async () => {
     const own = new Set(['/index.html', '/retake-planner.css', '/retake-planner-engine.js', '/retake-planner-app.js',
-      '/assets/fonts/andersonlogic/manrope-latin-var.woff2', '/assets/fonts/andersonlogic/inter-latin-var.woff2',
-      '/assets/images/brand/andersonlogic/al-logo-mark.png', '/assets/images/brand/andersonlogic/al-logo-wordmark.png',
-      '/assets/images/brand/andersonlogic/al-logo-lockup.png', '/assets/images/brand/andersonlogic/al-favicon.png',
+      '/assets/fonts/andersonlogic/cormorant-garamond-latin-wght-normal.woff2',
+      '/assets/fonts/andersonlogic/cormorant-garamond-latin-wght-italic.woff2',
+      '/assets/fonts/andersonlogic/eb-garamond-latin-wght-normal.woff2',
+      '/assets/fonts/andersonlogic/eb-garamond-latin-wght-italic.woff2',
+      '/assets/fonts/andersonlogic/cinzel-latin-wght-normal.woff2',
+      '/assets/images/brand/andersonlogic/al-favicon.png',
       '/assets/images/partners/magicschool-logo.png',
       // The installable app (1.6.0): its manifest, icons and offline copy, all this site's.
       '/manifest.webmanifest', '/sw.js', '/', '/assets/images/app/retake-planner-192.png',
@@ -586,23 +592,43 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
     await page.evaluate(() => { window.__csp.length = 0; });
   });
 
-  await check('the brand shows: the ANDERSONLOGIC ai logo images load, and its fonts really load', async () => {
-    // A logo that fails to load still occupies its box and reads its alt text, so "the
-    // img is there" proves nothing; a loaded image has a natural width.
-    const logos = await page.evaluate(() => [...document.querySelectorAll('.topbar img, .hero-logo')].map(i => ({ alt: i.alt, ok: i.complete && i.naturalWidth > 0 })));
-    assert(logos.length === 3, 'mark, wordmark and lockup: ' + logos.length);
-    assert(logos.every(l => l.ok), 'an image did not load: ' + JSON.stringify(logos));
-    assert(logos.some(l => l.alt === 'ANDERSONLOGIC ai'), 'the wordmark image names the brand for a screen reader');
-    const broken = await page.evaluate(() => new Promise(res => { const i = new Image(); i.onload = i.onerror = () => res(i.naturalWidth); i.src = 'data:image/png;base64,AAAA'; }));
-    assert(broken === 0, 'negative control: an image that fails must show a natural width of 0');
-    const footer = (await page.locator('footer .al-wordmark').innerText()).replace(/\s+/g, ' ').trim();
-    assert(footer === 'ANDERSONLOGIC ai', 'footer wordmark: ' + footer);
+  await check('the brand shows: the ANDERSONLOGIC ai wordmark, and its three fonts really load', async () => {
+    // The memo profile (1.8.0) sets the wordmark as text, as the proposals do: ANDERSONLOGIC
+    // in capitals, LOGIC in italic, then ai. innerText proves the words; the <i> proves the italic.
+    for (const where of ['.topbar', 'footer']) {
+      const mark = page.locator(where + ' .al-wordmark');
+      assert((await mark.innerText()).replace(/\s+/g, ' ').trim() === 'ANDERSONLOGIC ai', where + ' wordmark: ' + await mark.innerText());
+      assert(await mark.locator('i').innerText() === 'LOGIC', where + ': LOGIC is the italic part');
+    }
+    assert(/Logic\. Applied\./i.test(await page.locator('footer .tagline').innerText()), 'the footer carries the tagline');
     assert(!/BeHistorical/.test(await page.locator('body').innerText()), 'no BeHistorical branding left on the page');
     // document.fonts.check() answers true for a face that does not exist at all, so it
     // proves nothing; the list of faces whose files actually loaded does.
     const loaded = await page.evaluate(async () => { await document.fonts.ready; return [...document.fonts].filter(f => f.status === 'loaded').map(f => f.family.replace(/"/g, '')); });
-    assert(loaded.includes('Manrope') && loaded.includes('Inter'), 'loaded faces: ' + loaded.join(', '));
-    assert(!loaded.includes('Cinzel'), 'negative control: a face this page never loads must not be listed');
+    ['Cormorant Garamond', 'EB Garamond', 'Cinzel'].forEach(f => assert(loaded.includes(f), f + ' did not load; loaded faces: ' + loaded.join(', ')));
+    assert(!loaded.includes('Manrope') && !loaded.includes('Inter'), 'negative control: the retired faces must not be listed: ' + loaded.join(', '));
+  });
+
+  await check('the title band is full on the start screen and one row with results; buttons are in sentence case', async () => {
+    // Results are loaded here (the demo). The band is one row and the facts under the title are gone.
+    const band = () => page.evaluate(() => ({ h: document.querySelector('.hero').getBoundingClientRect().height,
+      meta: getComputedStyle(document.querySelector('.hero .meta')).display, on: document.body.classList.contains('has-results') }));
+    const short = await band();
+    assert(short.on && short.meta === 'none', 'with results the band should be short: ' + JSON.stringify(short));
+    await page.click('#clear');
+    const full = await band();
+    assert(!full.on && full.meta !== 'none', 'Start over brings the full band back: ' + JSON.stringify(full));
+    // Negative control: the two heights really differ, so the measurement can tell them apart.
+    assert(full.h > short.h + 150, 'full ' + full.h + 'px against short ' + short.h + 'px');
+    await page.click('#demo');
+    await page.waitForSelector('#results:not([hidden])');
+    assert((await band()).on, 'the demo shrinks the band again');
+    // Buttons in sentence case (Jeff, 2026-12-20); the small labels keep Cinzel capitals,
+    // which is also the negative control that the measurement sees capitals when they are there.
+    const look = await page.evaluate(() => ['#demo', '#tab-heat', '#by button', '.ctl-label'].map(q => {
+      const c = getComputedStyle(document.querySelector(q)); return { q, t: c.textTransform, f: c.fontFamily }; }));
+    look.slice(0, 3).forEach(l => assert(l.t === 'none' && /EB Garamond/.test(l.f), l.q + ': ' + JSON.stringify(l)));
+    assert(look[3].t === 'uppercase' && /Cinzel/.test(look[3].f), 'labels: ' + JSON.stringify(look[3]));
   });
 
   await check('no console error and no security-policy violation', async () => {

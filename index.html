@@ -3,42 +3,46 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- This page reaches nothing. It loads its own stylesheet, two scripts, two brand fonts
-     and the ANDERSONLOGIC ai logo files, all from this site, and makes no other request: no
+<!-- This page reaches nothing. It loads its own stylesheet, two scripts, three brand fonts
+     and its icons, all from this site, and makes no other request: no
      analytics, no AI service, no database. The Canvas file and the question map are read inside this tab and are gone when it closes.
      The retake prompts are only text to copy: the teacher pastes them into their own AI.
      test/page.test.js fails if a request leaves. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'self'; frame-src 'none'; object-src 'none'; media-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <title>Retake Planner | ANDERSONLOGIC ai</title>
-<link rel="stylesheet" href="retake-planner.css?v=1.7.0">
+<link rel="stylesheet" href="retake-planner.css?v=1.8.0">
 <link rel="icon" type="image/png" href="assets/images/brand/andersonlogic/al-favicon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/images/app/retake-planner-apple-180.png">
-<meta name="theme-color" content="#17191A">
+<meta name="theme-color" content="#1A1C1D">
 </head>
 <body>
 <header class="topbar">
   <div class="wrap">
-    <span class="brand"><img class="al-mark" src="assets/images/brand/andersonlogic/al-logo-mark.png" width="143" height="128" alt=""><img class="al-word" src="assets/images/brand/andersonlogic/al-logo-wordmark.png" width="778" height="72" alt="ANDERSONLOGIC ai"><span class="product">Retake Planner</span></span>
+    <span class="brand"><span class="al-wordmark">ANDERSON<i>LOGIC</i> <span class="ai">ai</span></span><span class="product">Retake Planner</span></span>
     <a href="https://github.com/JeffAndersonLogic/retake-planner#readme" target="_blank" rel="noopener noreferrer">How it works</a>
   </div>
 </header>
-<div class="wrap">
-  <section class="hero" aria-label="About this page">
-    <div>
-      <span class="eyebrow">Teacher tools · Any course on Canvas New Quizzes</span>
-      <h1>Retake Planner</h1>
-      <p>Drop in a multiple-choice test's results and see, right or wrong, what every student missed: a heat map, a class report by topic, and a ready prompt for each student's open-ended retake or test corrections. It reads results; it does not grade. Canvas holds every grade.</p>
+<!-- The title band (the AndersonLogic memo profile, 2026-12-20). Once results are loaded the app
+     sets body.has-results and the band shrinks to one row, so the heat map is on the first screen. -->
+<section class="hero" aria-label="About this page">
+  <div class="wrap">
+    <p class="eyebrow">Teacher tools · Any course on Canvas New Quizzes</p>
+    <h1>Retake Planner</h1>
+    <p class="sub">Drop in a multiple-choice test's results and see, right or wrong, what every student missed.</p>
+    <dl class="meta">
+      <div><dt>It shows</dt><dd>A heat map, a class report by topic, and a ready prompt for each student's open-ended retake or test corrections</dd></div>
+      <div><dt>It grades</dt><dd>Nothing. It reads results; Canvas holds every grade.</dd></div>
+      <div><dt>It sends</dt><dd>Nothing. Your files stay on this computer.</dd></div>
+    </dl>
+    <div class="figs" aria-live="polite">
+      <div class="fig"><b id="s-students">0</b><small>Students who took it</small></div>
+      <div class="fig"><b id="s-average">0</b><small>Average score</small></div>
+      <div class="fig"><b id="s-retake">0</b><small>Students with something to retake</small></div>
     </div>
-    <img class="hero-logo" src="assets/images/brand/andersonlogic/al-logo-lockup.png" width="640" height="344" alt="ANDERSONLOGIC ai. Logic. Applied.">
-    <div class="stats" aria-live="polite">
-      <div class="stat"><b id="s-students">0</b><small>Students who took it</small></div>
-      <div class="stat"><b id="s-average">0</b><small>Average score</small></div>
-      <div class="stat"><b id="s-retake">0</b><small>Students with something to retake</small></div>
-    </div>
-  </section>
-</div>
+  </div>
+</section>
 <main>
   <div class="wrap stack">
     <section class="panel" aria-labelledby="load-title">
@@ -165,10 +169,10 @@
     </section>
   </div>
 </main>
-<footer><div class="wrap">Retake Planner by <span class="al-wordmark">ANDERSON<i>LOGIC</i> <span class="ai">ai</span></span>. It reads results to plan retakes. Nothing on this page is used for a grade, and nothing on it leaves this computer unless you copy or download it yourself.</div></footer>
+<footer><div class="wrap"><span class="al-wordmark">ANDERSON<i>LOGIC</i> <span class="ai">ai</span></span><span class="tagline">Logic. Applied.</span><p>Retake Planner reads results to plan retakes. Nothing on this page is used for a grade, and nothing on it leaves this computer unless you copy or download it yourself.</p></div></footer>
 <!-- ?v= is the version (package.json): a browser that kept the last version's script for its ten
      minutes would otherwise run old code under new buttons (2026-11-24). test/page.test.js checks it. -->
-<script src="retake-planner-engine.js?v=1.7.0"></script>
-<script src="retake-planner-app.js?v=1.7.0"></script>
+<script src="retake-planner-engine.js?v=1.8.0"></script>
+<script src="retake-planner-app.js?v=1.8.0"></script>
 </body>
 </html>

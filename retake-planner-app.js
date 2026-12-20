@@ -239,6 +239,9 @@
     const avg = a && a.took ? a.students.filter(s => s.took).reduce((t, s) => t + (s.possible ? s.earned / s.possible : 0), 0) / a.took : null;
     $('s-average').textContent = avg == null ? '0' : pct(avg);
     $('s-retake').textContent = a ? a.students.filter(s => s.took && s.targetsMissed.length).length : '0';
+    // The title band shrinks to one row once there are results, so the heat map is on the
+    // first screen (1.8.0, the memo profile). Starting over brings the full band back.
+    document.body.classList.toggle('has-results', !!(a && a.took));
   }
 
   function who(s) { return E.display(s, state.anon); }

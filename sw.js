@@ -1,4 +1,4 @@
-/* Retake Planner, the offline copy (1.7.0, 2026-12-04).
+/* Retake Planner, the offline copy (1.8.0, 2026-12-20).
  *
  * This service worker lets the installed app open with no internet. It keeps a copy of
  * the site's own files, the ones listed in FILES, and nothing else. Student files never
@@ -12,7 +12,7 @@
  * VERSION must match package.json, and FILES must match what index.html asks for:
  * test/app.test.js fails on either. */
 'use strict';
-const VERSION = '1.7.0';
+const VERSION = '1.8.0';
 const CACHE = 'retake-planner-' + VERSION;
 const FILES = [
   './',
@@ -21,12 +21,12 @@ const FILES = [
   'retake-planner.css?v=' + VERSION,
   'retake-planner-engine.js?v=' + VERSION,
   'retake-planner-app.js?v=' + VERSION,
-  'assets/fonts/andersonlogic/manrope-latin-var.woff2',
-  'assets/fonts/andersonlogic/inter-latin-var.woff2',
+  'assets/fonts/andersonlogic/cormorant-garamond-latin-wght-normal.woff2',
+  'assets/fonts/andersonlogic/cormorant-garamond-latin-wght-italic.woff2',
+  'assets/fonts/andersonlogic/eb-garamond-latin-wght-normal.woff2',
+  'assets/fonts/andersonlogic/eb-garamond-latin-wght-italic.woff2',
+  'assets/fonts/andersonlogic/cinzel-latin-wght-normal.woff2',
   'assets/images/brand/andersonlogic/al-favicon.png',
-  'assets/images/brand/andersonlogic/al-logo-mark.png',
-  'assets/images/brand/andersonlogic/al-logo-wordmark.png',
-  'assets/images/brand/andersonlogic/al-logo-lockup.png',
   'assets/images/partners/magicschool-logo.png',
   'assets/images/app/retake-planner-192.png',
   'assets/images/app/retake-planner-512.png',

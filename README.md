@@ -147,7 +147,7 @@ lets the AI ask about the same idea without repeating the question.
   own files from this site; it can contact no other service. The Canvas file and the map are
   read in the browser tab and forgotten when it closes. Nothing is saved.
 - **The installed app's offline copy holds only the site's own files** (`sw.js`): the page,
-  its stylesheet and scripts, its fonts, logos and icons. A Canvas file or a map is read in the
+  its stylesheet and scripts, its fonts, favicon and icons. A Canvas file or a map is read in the
   tab and never requested, so it can never be in that copy. `test/page.test.js` loads student
   files with the copy running and fails if anything else is in it.
 - **No student data and no answer key is ever stored in this repository.** It is public.
@@ -223,5 +223,11 @@ copy). When a release adds, renames or versions a file the page loads, change `F
 `assets/images/app/` are the ANDERSON*LOGIC* ai mark on the brand's steel, made by
 `python3 -I scripts/build-app-icons.py` (needs Pillow); never hand-edit them.
 
-Fonts: Manrope and Inter, under the SIL Open Font License (licences in `assets/fonts/andersonlogic/`).
+The look (since 1.8.0) is the ANDERSON*LOGIC* ai memo profile, the look of its proposals and reports:
+steel and gold, Cormorant Garamond headings, EB Garamond text, Cinzel labels and figures. The
+title band is full on the start screen and shrinks to one row once results are loaded, so the
+heat map is on the first screen; buttons are in sentence case.
+
+Fonts: Cormorant Garamond, EB Garamond and Cinzel, under the SIL Open Font License (licences in
+`assets/fonts/andersonlogic/`).
 The ANDERSON*LOGIC* ai logo is a trademark of ANDERSON*LOGIC* ai and is not licensed for reuse.
