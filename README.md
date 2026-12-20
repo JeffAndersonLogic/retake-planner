@@ -147,7 +147,7 @@ lets the AI ask about the same idea without repeating the question.
   own files from this site; it can contact no other service. The Canvas file and the map are
   read in the browser tab and forgotten when it closes. Nothing is saved.
 - **The installed app's offline copy holds only the site's own files** (`sw.js`): the page,
-  its stylesheet and scripts, its fonts, favicon and icons. A Canvas file or a map is read in the
+  its stylesheet and scripts, its fonts, logos and icons. A Canvas file or a map is read in the
   tab and never requested, so it can never be in that copy. `test/page.test.js` loads student
   files with the copy running and fails if anything else is in it.
 - **No student data and no answer key is ever stored in this repository.** It is public.

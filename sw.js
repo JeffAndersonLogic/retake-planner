@@ -27,6 +27,8 @@ const FILES = [
   'assets/fonts/andersonlogic/eb-garamond-latin-wght-italic.woff2',
   'assets/fonts/andersonlogic/cinzel-latin-wght-normal.woff2',
   'assets/images/brand/andersonlogic/al-favicon.png',
+  'assets/images/brand/andersonlogic/al-logo-mark.png',
+  'assets/images/brand/andersonlogic/al-logo-wordmark.png',
   'assets/images/partners/magicschool-logo.png',
   'assets/images/app/retake-planner-192.png',
   'assets/images/app/retake-planner-512.png',

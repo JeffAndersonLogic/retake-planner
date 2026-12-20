@@ -8,8 +8,8 @@
  *   - the page asks nothing of any host: the only requests are its own four files, its
  *     three brand fonts and its images, all on this site, and its security policy refuses anything else (a fetch from the page is
  *     blocked, which the test proves by trying one);
- *   - the brand shows (the AndersonLogic memo profile, 1.8.0): the text wordmark in the top
- *     bar and the footer, and the three faces really load; the title band is full on the
+ *   - the brand shows (the AndersonLogic memo profile, 1.8.0): the original logo images in the
+ *     top bar, the text wordmark in the footer, and the three faces really load; the title band is full on the
  *     start screen and one row once results are loaded, and buttons are in sentence case;
  *   - the invented demo loads, matches every question and counts every student;
  *   - the heat map has one row per student and one right-or-wrong square per question,
@@ -575,6 +575,7 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
       '/assets/fonts/andersonlogic/eb-garamond-latin-wght-italic.woff2',
       '/assets/fonts/andersonlogic/cinzel-latin-wght-normal.woff2',
       '/assets/images/brand/andersonlogic/al-favicon.png',
+      '/assets/images/brand/andersonlogic/al-logo-mark.png', '/assets/images/brand/andersonlogic/al-logo-wordmark.png',
       '/assets/images/partners/magicschool-logo.png',
       // The installable app (1.6.0): its manifest, icons and offline copy, all this site's.
       '/manifest.webmanifest', '/sw.js', '/', '/assets/images/app/retake-planner-192.png',
@@ -592,14 +593,21 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
     await page.evaluate(() => { window.__csp.length = 0; });
   });
 
-  await check('the brand shows: the ANDERSONLOGIC ai wordmark, and its three fonts really load', async () => {
-    // The memo profile (1.8.0) sets the wordmark as text, as the proposals do: ANDERSONLOGIC
-    // in capitals, LOGIC in italic, then ai. innerText proves the words; the <i> proves the italic.
-    for (const where of ['.topbar', 'footer']) {
-      const mark = page.locator(where + ' .al-wordmark');
-      assert((await mark.innerText()).replace(/\s+/g, ' ').trim() === 'ANDERSONLOGIC ai', where + ' wordmark: ' + await mark.innerText());
-      assert(await mark.locator('i').innerText() === 'LOGIC', where + ': LOGIC is the italic part');
-    }
+  await check('the brand shows: the ANDERSONLOGIC ai logo in the top bar, the wordmark in the footer, and its three fonts really load', async () => {
+    // The original logo stays in the top bar (Jeff, 2026-12-20). A logo that fails to load still
+    // occupies its box and reads its alt text, so "the img is there" proves nothing; a loaded
+    // image has a natural width.
+    const logos = await page.evaluate(() => [...document.querySelectorAll('.topbar img')].map(i => ({ alt: i.alt, ok: i.complete && i.naturalWidth > 0 })));
+    assert(logos.length === 2, 'mark and wordmark: ' + logos.length);
+    assert(logos.every(l => l.ok), 'an image did not load: ' + JSON.stringify(logos));
+    assert(logos.some(l => l.alt === 'ANDERSONLOGIC ai'), 'the wordmark image names the brand for a screen reader');
+    const broken = await page.evaluate(() => new Promise(res => { const i = new Image(); i.onload = i.onerror = () => res(i.naturalWidth); i.src = 'data:image/png;base64,AAAA'; }));
+    assert(broken === 0, 'negative control: an image that fails must show a natural width of 0');
+    // The footer sets the wordmark as text, as the proposals do: ANDERSONLOGIC in capitals,
+    // LOGIC in italic, then ai. innerText proves the words; the <i> proves the italic.
+    const mark = page.locator('footer .al-wordmark');
+    assert((await mark.innerText()).replace(/\s+/g, ' ').trim() === 'ANDERSONLOGIC ai', 'footer wordmark: ' + await mark.innerText());
+    assert(await mark.locator('i').innerText() === 'LOGIC', 'footer: LOGIC is the italic part');
     assert(/Logic\. Applied\./i.test(await page.locator('footer .tagline').innerText()), 'the footer carries the tagline');
     assert(!/BeHistorical/.test(await page.locator('body').innerText()), 'no BeHistorical branding left on the page');
     // document.fonts.check() answers true for a face that does not exist at all, so it

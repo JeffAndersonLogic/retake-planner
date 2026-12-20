@@ -48,10 +48,11 @@ proposal, never from memory. Two adaptations for a working tool, both Jeff's:
 - **Buttons are in sentence case** (EB Garamond); Cinzel capitals are for small labels, table
   headings and the figures only.
 
-The wordmark on the page is text, `<span class="al-wordmark">ANDERSON<i>LOGIC</i> <span class="ai">ai</span></span>`,
-as in the proposals. The logo files in `assets/images/brand/andersonlogic/` are cut from the
-original in AndersonLogic-OS `02_BRAND/Logos/` (white and gold artwork, dark grounds only); the
-page shows only the favicon, and the app icons are built from the mark. Gold (`--gold`) and Gold
+**The original logo stays in the top bar** (Jeff, 2026-12-20): the mark and the wordmark image,
+from `assets/images/brand/andersonlogic/`, cut from the original in AndersonLogic-OS
+`02_BRAND/Logos/` (white and gold artwork, dark grounds only). The footer sets the wordmark as
+text, `<span class="al-wordmark">ANDERSON<i>LOGIC</i> <span class="ai">ai</span></span>`, as in
+the proposals. The app icons are built from the mark. Gold (`--gold`) and Gold
 Deep are never text on a light surface; `--gold-ink` is.
 
 ## Tests
