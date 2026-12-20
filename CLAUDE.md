@@ -41,10 +41,16 @@ AndersonLogic-OS repository, `04_PRODUCTS/Retake-Planner/`. This repository hold
 ANDERSONLOGIC ai, in the **memo profile** (Jeff, 2026-12-20, version 1.8.0): the look of the GCI
 proposals, from AndersonLogic-OS `02_BRAND/Colors-and-Visual-Standards.md`. Tokens and the
 measured contrast are at the top of `retake-planner.css`; copy from there and from the canonical
-proposal, never from memory. Two adaptations for a working tool, both Jeff's:
+proposal, never from memory. Adaptations for a working tool, all Jeff's:
 
 - **The title band shrinks** to one row once results are loaded (`body.has-results`, set in
-  `stats()`), so the heat map is on the first screen. The full band shows on the start screen.
+  `stats()`), and the loaded-files panel shrinks to its files and buttons (1.8.1). The full band
+  and panel show on the start screen. That alone cannot fit the heat map on a 1366 by 768
+  laptop, so the moment results first appear the page moves to them (`draw()`), and never on a
+  later redraw. The browser test proves five heat-map rows are on screen after loading.
+- **Nothing is under 12px** (1.8.1): Cinzel capitals are a display face, and smaller they are
+  the hardest text on the page to read. The printed student copy keeps its own look. Heat-map
+  rows stay at 32px so a full class fits on the screen.
 - **Buttons are in sentence case** (EB Garamond); Cinzel capitals are for small labels, table
   headings and the figures only.
 

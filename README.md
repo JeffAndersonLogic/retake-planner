@@ -225,8 +225,9 @@ copy). When a release adds, renames or versions a file the page loads, change `F
 
 The look (since 1.8.0) is the ANDERSON*LOGIC* ai memo profile, the look of its proposals and reports:
 steel and gold, Cormorant Garamond headings, EB Garamond text, Cinzel labels and figures. The
-title band is full on the start screen and shrinks to one row once results are loaded, so the
-heat map is on the first screen; buttons are in sentence case.
+title band is full on the start screen and shrinks to one row once results are loaded; the
+loaded-files panel shrinks too, and the page moves to the results the moment they first appear,
+so the heat map is on the screen (1.8.1); buttons are in sentence case; no text is under 12px.
 
 Fonts: Cormorant Garamond, EB Garamond and Cinzel, under the SIL Open Font License (licences in
 `assets/fonts/andersonlogic/`).

@@ -239,8 +239,9 @@
     const avg = a && a.took ? a.students.filter(s => s.took).reduce((t, s) => t + (s.possible ? s.earned / s.possible : 0), 0) / a.took : null;
     $('s-average').textContent = avg == null ? '0' : pct(avg);
     $('s-retake').textContent = a ? a.students.filter(s => s.took && s.targetsMissed.length).length : '0';
-    // The title band shrinks to one row once there are results, so the heat map is on the
-    // first screen (1.8.0, the memo profile). Starting over brings the full band back.
+    // The title band shrinks to one row once there are results (1.8.0, the memo profile), and
+    // the loaded-files panel shrinks to its files and buttons (1.8.1). Starting over brings
+    // both back.
     document.body.classList.toggle('has-results', !!(a && a.took));
   }
 
@@ -282,6 +283,7 @@
 
   function draw() {
     if (!model) return;
+    const first = !document.body.classList.contains('has-results');
     const a = E.analyze(model.map, model.exp, model.matched, { rule: state.rule, section: state.section, by: state.by });
     model.analysis = a;
     showStatus(model.baseNotices.concat(a.notes.map(n => ({ kind: 'warn', html: esc(n) }))));
@@ -302,6 +304,14 @@
     drawMaker();
     // Widths through the style object: the page's lock refuses inline style attributes.
     $('results').querySelectorAll('[data-w]').forEach(el => { el.style.width = el.dataset.w + '%'; });
+    // The moment results first appear, the page moves to them, notices first, so the heat map
+    // is on the screen the teacher is looking at (1.8.1). A 1366 by 768 laptop cannot fit the
+    // band, the files and the results controls above the map. Never on a later redraw: changing
+    // a setting must not move the page.
+    if (first && document.body.classList.contains('has-results')) {
+      const notices = $('status');
+      (notices.firstElementChild ? notices : $('results')).scrollIntoView({ block: 'start' });
+    }
   }
 
   // The heat map: one row per student, one column per question, grouped under its

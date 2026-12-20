@@ -5,6 +5,8 @@
    Garamond for text, Cinzel for small labels and the key figures. Adapted for a working tool
    in two ways (Jeff, 2026-12-20): the title band shrinks to one row once results are loaded,
    and buttons are set in sentence case, not Cinzel capitals, so long labels read quickly.
+   1.8.1 (Jeff, after the stress test of 2026-12-20): the loaded-files panel shrinks with
+   results, nothing is under 12px, and heat-map rows are 32px.
 
    Contrast, measured (WCAG AA, the brand's standard): Steel on Paper 16.4:1; Ink Soft (--iron)
    on Paper 6.9:1, on Panel 6.3:1; --gold-ink on Paper 6.0:1, on --gold-soft 5.2:1; Gold on
@@ -56,7 +58,7 @@ p{margin:0}
 .al-wordmark{font-family:var(--display);font-weight:500;letter-spacing:.14em;white-space:nowrap}
 .al-wordmark i{font-style:italic}
 .al-wordmark .ai{letter-spacing:.06em}
-.tagline{font-family:var(--label);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--gold)}
+.tagline{font-family:var(--label);font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--gold)}
 
 /* One dark band across the top: a slim sticky bar, then the title band with its gold rule. */
 .topbar{position:sticky;top:0;z-index:5;background:var(--steel);color:var(--on-dark);border-bottom:1px solid var(--steel-2)}
@@ -67,31 +69,32 @@ p{margin:0}
 .topbar .brand{display:flex;align-items:center;gap:10px;min-width:0}
 .topbar .al-mark{height:30px;width:auto;display:block}
 .topbar .al-word{height:17px;width:auto;display:block}
-.topbar .product{border-left:1px solid var(--steel-2);padding-left:12px;margin-left:4px;color:var(--on-dark-muted);font-family:var(--label);font-size:11px;letter-spacing:.2em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.topbar a{color:var(--on-dark-muted);font-family:var(--label);font-size:11px;letter-spacing:.16em;text-transform:uppercase;text-decoration:none;white-space:nowrap}
+.topbar .product{border-left:1px solid var(--steel-2);padding-left:12px;margin-left:4px;color:var(--on-dark-muted);font-family:var(--label);font-size:12px;letter-spacing:.2em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar a{color:var(--on-dark-muted);font-family:var(--label);font-size:12px;letter-spacing:.16em;text-transform:uppercase;text-decoration:none;white-space:nowrap}
 .topbar a:hover{color:var(--gold)}
 @media (max-width:620px){.topbar .product{display:none}}
 @media (max-width:420px){.topbar .al-mark{height:24px}.topbar .al-word{height:13px}}
 
 .hero{background:var(--steel);color:var(--on-dark);border-bottom:3px solid var(--gold);padding-top:32px}
 .hero .wrap{display:grid;grid-template-columns:minmax(0,1fr);column-gap:32px}
-.eyebrow{font-family:var(--label);font-weight:500;font-size:11.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--gold-ink)}
+.eyebrow{font-family:var(--label);font-weight:500;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--gold-ink)}
 .hero .eyebrow{color:var(--gold)}
 .hero h1{font-family:var(--display);font-weight:500;font-size:clamp(40px,6vw,60px);line-height:1.02;margin:8px 0 10px}
 .hero .sub{font-family:var(--display);font-style:italic;font-size:clamp(19px,2.4vw,24px);line-height:1.4;color:var(--on-dark-muted);max-width:44ch;margin:0 0 24px}
 .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px 32px;margin:0 0 28px;max-width:900px}
-.meta dt{font-family:var(--label);font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-bottom:3px}
+.meta dt{font-family:var(--label);font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-bottom:3px}
 .meta dd{margin:0;font-size:16px;line-height:1.4}
 /* The figures band: gold Cinzel numbers over a gold hairline. */
 .figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:22px 0 28px;border-top:1px solid var(--steel-2)}
 .figs .fig{border-top:1px solid var(--gold);padding-top:10px}
 .figs b{display:block;font-family:var(--label);font-weight:500;font-size:clamp(30px,4vw,42px);line-height:1.1;color:var(--gold);font-variant-numeric:tabular-nums}
-.figs small{display:block;font-family:var(--label);font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--on-dark-muted);line-height:1.5;margin-top:4px}
+.figs small{display:block;font-family:var(--label);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--on-dark-muted);line-height:1.5;margin-top:4px}
 @media (max-width:560px){.figs{grid-template-columns:minmax(0,1fr);gap:14px}}
 /* Once results are loaded the band is one row: the title on the left, the figures on the
-   right, so the heat map starts on the first screen. The app sets body.has-results. */
+   right. The app sets body.has-results. The small line over the title goes too (1.8.1): in the
+   short band it wrapped onto a second line. */
 .has-results .hero{padding-top:16px}
-.has-results .hero .sub,.has-results .hero .meta{display:none}
+.has-results .hero .sub,.has-results .hero .meta,.has-results .hero .eyebrow{display:none}
 .has-results .hero h1{font-size:clamp(30px,3.6vw,40px);margin:4px 0 18px}
 @media (min-width:860px){
   .has-results .hero .wrap{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}
@@ -104,8 +107,24 @@ p{margin:0}
 @media (max-width:559px){
   .has-results .figs{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
   .has-results .figs b{font-size:24px}
-  .has-results .figs small{font-size:9.5px;letter-spacing:.12em}
+  .has-results .figs small{letter-spacing:.06em}
 }
+
+/* With results, the loaded-files panel shrinks to the files and the buttons (1.8.1, the stress
+   test of 2026-12-20): the explanation and the two help sections return with Start over. The
+   page then moves to the notices and results (retake-planner-app.js, draw); the margin keeps
+   them clear of the sticky top bar. */
+#status,#results{scroll-margin-top:64px}
+.has-results #load{padding:14px 0 18px;gap:10px}
+.has-results #load h2{font-size:24px}
+.has-results #load-title + .muted,.has-results #load details.help,.has-results #load .drop .row > .muted{display:none}
+.has-results #load .drop{padding:10px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
+.has-results #load .files{display:flex;flex-wrap:wrap;gap:6px 22px;width:auto;flex:1 1 360px}
+.has-results #load .file{border:0;padding:0;background:none;display:block;min-width:0}
+.has-results #load .file b{font-family:var(--text);font-size:15px;font-weight:600}
+.has-results #load .file b::after{content:":"}
+.has-results #load .file .state{display:inline;font-size:15px;margin-left:4px}
+.has-results #load .file ul.class-files{margin-top:6px}
 
 /* Sections, not cards: a steel rule on top, no radius, no shadow. */
 main{padding:6px 0 56px}
@@ -151,7 +170,7 @@ details.help ol,details.help ul{margin:8px 0 0;padding-left:20px;display:grid;ga
 
 /* controls */
 .toolbar{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center}
-.ctl-label{font-family:var(--label);font-weight:500;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--iron);margin-right:8px}
+.ctl-label{font-family:var(--label);font-weight:500;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--iron);margin-right:8px}
 .seg{display:inline-flex;border:1px solid var(--rule);background:var(--paper)}
 .seg button{border:0;background:none;padding:7px 12px;font-family:var(--text);font-size:15px;font-weight:600;color:var(--iron)}
 .seg button[aria-pressed="true"]{background:var(--steel);color:var(--gold)}
@@ -183,7 +202,7 @@ nav.tabs button[aria-selected="true"]{background:var(--steel);border-color:var(-
 .scroller{overflow-x:auto;background:var(--paper)}
 table{border-collapse:collapse;width:100%;font-size:15.5px}
 th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--rule)}
-th{font-family:var(--label);font-weight:500;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--iron);border-bottom-color:var(--steel);white-space:nowrap}
+th{font-family:var(--label);font-weight:500;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--iron);border-bottom-color:var(--steel);white-space:nowrap}
 tbody th{border-bottom-color:var(--rule)}
 tr:last-child td{border-bottom:0}
 td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -210,14 +229,16 @@ footer p{max-width:70ch}
 .heat-scroll{max-height:72vh;overflow:auto}
 table.heat{width:auto;font-size:14px;border-collapse:separate;border-spacing:0}
 table.heat th,table.heat td{padding:0;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle}
-table.heat thead th{position:sticky;top:0;z-index:2;padding:6px 4px;letter-spacing:.04em;background:var(--paper)}
-table.heat thead tr + tr th{top:27px}
+table.heat thead th{position:sticky;top:0;z-index:2;padding:6px 4px;line-height:22px;letter-spacing:.04em;background:var(--paper)}
+/* The second header row sticks just under the first: 6 + 22 + 6 + the 1px rule (1.8.1; in 1.8.0
+   the first row grew to 36px and the second, still at 27px, slid over it). */
+table.heat thead tr + tr th{top:35px}
 table.heat th.grp{border-left:2px solid var(--rule);font-family:var(--display);font-size:15px;font-weight:600;letter-spacing:.02em;text-transform:none;color:var(--steel)}
 table.heat th.grp:first-of-type{border-left:0}
-table.heat th.who{position:sticky;left:0;z-index:1;background:var(--paper);text-align:left;padding:6px 12px;font-family:var(--text);font-size:15px;letter-spacing:0;text-transform:none;color:var(--steel);font-weight:500;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
-table.heat thead th.who{z-index:3;font-family:var(--label);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--iron)}
-table.heat td.score{padding:6px 10px;font-family:var(--label);font-weight:500}
-table.heat th.qn{min-width:28px;font-size:10.5px}
+table.heat th.who{position:sticky;left:0;z-index:1;background:var(--paper);text-align:left;padding:6px 12px;font-family:var(--text);font-size:15px;line-height:19px;letter-spacing:0;text-transform:none;color:var(--steel);font-weight:500;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
+table.heat thead th.who{z-index:3;font-family:var(--label);font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--iron)}
+table.heat td.score{padding:6px 10px;line-height:19px;font-family:var(--label);font-weight:500}
+table.heat th.qn{min-width:28px;font-size:12px}
 .cell{width:28px;min-width:28px;height:28px;font-weight:600;font-size:14px;border-right:1px solid var(--paper);border-bottom-color:var(--paper)!important}
 .cell.right{background:var(--right);color:var(--steel)}
 .cell.wrong{background:var(--wrong);color:var(--paper)}
@@ -225,10 +246,10 @@ table.heat th.qn{min-width:28px;font-size:10.5px}
 .cell.none{background:var(--panel)}
 .edge{border-left:2px solid var(--rule)!important}
 table.heat tfoot th,table.heat tfoot td{border-top:2px solid var(--steel);border-bottom:0;font-weight:700}
-.cell.pct{font-family:var(--label);font-weight:500;font-size:11px;color:var(--steel)}
+.cell.pct{font-family:var(--label);font-weight:500;font-size:12px;color:var(--steel)}
 .band-1{background:var(--b1)}.band-2{background:var(--b2)}.band-3{background:var(--b3)}.band-4{background:var(--b4)}.band-5{background:var(--b5)}.band-na{background:var(--panel)}
 .bar .fill.band-1,.bar .fill.band-2{background:var(--red)}.bar .fill.band-3{background:var(--gold-deep)}.bar .fill.band-4,.bar .fill.band-5{background:var(--steel)}
-.key{display:inline-block;width:18px;height:18px;line-height:18px;text-align:center;font-weight:700;font-size:11px}
+.key{display:inline-block;width:18px;height:18px;line-height:18px;text-align:center;font-weight:700;font-size:12px}
 .key.right{background:var(--right);color:var(--steel)}.key.wrong{background:var(--wrong);color:var(--paper)}
 
 /* class report */
@@ -292,7 +313,7 @@ ul.class-files li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;mi
 ul.class-files input{border:1px solid var(--rule);padding:5px 8px;font-family:var(--text);font-weight:600;font-size:15px;width:140px;background:var(--paper)}
 ul.class-files .muted{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 ul.class-files .btn.remove{padding:4px 10px;font-size:14px}
-table.heat tr.sec th{position:sticky;left:0;text-align:left;padding:8px 12px;background:var(--steel);color:var(--gold);font-family:var(--label);font-weight:500;font-size:11px;letter-spacing:.18em;text-transform:uppercase;border-bottom:0}
+table.heat tr.sec th{position:sticky;left:0;text-align:left;padding:8px 12px;background:var(--steel);color:var(--gold);font-family:var(--label);font-weight:500;font-size:12px;letter-spacing:.18em;text-transform:uppercase;border-bottom:0}
 table.heat tr.sec th span{color:var(--on-dark-muted)}
 table.compare{width:auto;min-width:100%}
 table.compare th[scope=row]{white-space:nowrap;font-family:var(--text);font-size:15.5px;letter-spacing:0;text-transform:none;color:var(--steel);background:var(--paper)}

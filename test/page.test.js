@@ -11,6 +11,9 @@
  *   - the brand shows (the AndersonLogic memo profile, 1.8.0): the original logo images in the
  *     top bar, the text wordmark in the footer, and the three faces really load; the title band is full on the
  *     start screen and one row once results are loaded, and buttons are in sentence case;
+ *   - 1.8.1, from the stress test: with results the files panel is compact and the page moves
+ *     to the heat map, so its rows are on screen; a later setting does not move the page; heat
+ *     rows are 32px with the header rows aligned; no visible text is under 12px;
  *   - the invented demo loads, matches every question and counts every student;
  *   - the heat map has one row per student and one right-or-wrong square per question,
  *     and its wrong squares agree with By student; the class report groups by topic,
@@ -637,6 +640,70 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
       const c = getComputedStyle(document.querySelector(q)); return { q, t: c.textTransform, f: c.fontFamily }; }));
     look.slice(0, 3).forEach(l => assert(l.t === 'none' && /EB Garamond/.test(l.f), l.q + ': ' + JSON.stringify(l)));
     assert(look[3].t === 'uppercase' && /Cinzel/.test(look[3].f), 'labels: ' + JSON.stringify(look[3]));
+  });
+
+  await check('1.8.1: with results the files panel is compact, the page moves to the heat map, rows are 32px and no text is under 12px', async () => {
+    // From the stress test of 2026-12-20. Start over, go to the top, load the demo: the moment
+    // results first appear the page moves to them, so the heat map's rows are on the screen.
+    await page.click('#clear');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.click('#demo');
+    await page.waitForSelector('#results:not([hidden])');
+    await page.waitForTimeout(150);
+    const onScreen = () => page.evaluate(() => [...document.querySelectorAll('table.heat tbody tr')]
+      .filter(t => t.offsetParent && !t.classList.contains('sec'))
+      .filter(t => { const r = t.getBoundingClientRect(); return r.top >= 53 && r.bottom <= innerHeight; }).length);
+    const seen = await onScreen();
+    assert(seen >= 5, 'after loading, at least five heat-map rows should be on screen, saw ' + seen);
+    const panel = await page.evaluate(() => ({ h: document.getElementById('load').getBoundingClientRect().height,
+      help: [...document.querySelectorAll('#load details.help')].map(d => getComputedStyle(d).display),
+      eyebrow: getComputedStyle(document.querySelector('.hero .eyebrow')).display, y: window.scrollY }));
+    assert(panel.y > 0, 'the page should have moved to the results');
+    assert(panel.h < 220 && panel.help.every(d => d === 'none'), 'the files panel should be compact: ' + JSON.stringify(panel));
+    assert(panel.eyebrow === 'none', 'the line over the title is hidden in the short band');
+    // Negative control: without the results layout, at the top of the page, the same count sees no row.
+    const without = await page.evaluate(() => { document.body.classList.remove('has-results'); window.scrollTo(0, 0); return true; });
+    const none = await onScreen();
+    await page.evaluate(() => document.body.classList.add('has-results'));
+    assert(without && none === 0, 'the row count should see no row without the compact layout, saw ' + none);
+    // A later setting never moves the page.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.click('#by button[data-v="question"]');
+    await page.waitForTimeout(150);
+    assert(await page.evaluate(() => window.scrollY) === 0, 'changing Group by moved the page');
+    await page.click('#by button[data-v="topic"]');
+    // Heat rows are 32px again, and the second header row sits just under the first.
+    const rows = () => page.evaluate(() => {
+      const t = document.querySelector('table.heat');
+      const hs = [...t.querySelectorAll('tbody tr')].filter(r => r.offsetParent && !r.classList.contains('sec')).map(r => r.getBoundingClientRect().height);
+      return { max: Math.max(...hs), head1: t.querySelector('thead tr').getBoundingClientRect().height, top2: parseFloat(getComputedStyle(t.querySelector('thead tr + tr th')).top) };
+    });
+    const r = await rows();
+    assert(r.max <= 32.5, 'heat rows should be at most 32px, the tallest is ' + r.max);
+    assert(Math.abs(r.head1 - r.top2) < 1, 'second header row sticks at ' + r.top2 + 'px under a ' + r.head1 + 'px first row');
+    // Negative control: a taller name line makes the measurement see a taller row.
+    await page.evaluate(() => { document.querySelector('table.heat tbody th.who').style.lineHeight = '30px'; });
+    const tall = await rows();
+    await page.evaluate(() => { document.querySelector('table.heat tbody th.who').style.lineHeight = ''; });
+    assert(tall.max > 32.5, 'the row measurement should see a taller row, saw ' + tall.max);
+    // No visible text under 12px on any tab, the printed student copy aside (it keeps its own look).
+    const small = () => page.evaluate(async () => {
+      const found = new Set();
+      const look = () => { const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
+        while ((n = w.nextNode())) { const el = n.parentElement; if (!n.textContent.trim() || !el.offsetParent || el.closest('.sheet')) continue;
+          const fs = parseFloat(getComputedStyle(el).fontSize); if (fs < 12) found.add(fs + 'px: ' + n.textContent.trim().slice(0, 30)); } };
+      look();
+      for (const tab of document.querySelectorAll('[role=tab]')) { tab.click(); await new Promise(res => setTimeout(res, 120)); look(); }
+      document.getElementById('tab-heat').click();
+      return [...found];
+    });
+    const tiny = await small();
+    assert(tiny.length === 0, 'text under 12px: ' + tiny.slice(0, 5).join(' | '));
+    // Negative control: one visible label at 11px is found (a hidden one is rightly skipped).
+    await page.evaluate(() => { [...document.querySelectorAll('.ctl-label')].find(l => l.offsetParent).style.fontSize = '11px'; });
+    const caught = await small();
+    await page.evaluate(() => { document.querySelectorAll('.ctl-label').forEach(l => { l.style.fontSize = ''; }); });
+    assert(caught.length > 0, 'the size check should find an 11px label');
   });
 
   await check('no console error and no security-policy violation', async () => {
