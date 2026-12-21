@@ -44,15 +44,19 @@ one time.
      **Test corrections**. The AI writes open-ended questions on what each student missed;
      read and edit them before a student sees them.
    - **Same retake:** students who missed exactly the same topics.
-   - **Student copies** (at the bottom of Retake questions): paste the AI's answer back, for one
+   - **Student copies** (at the bottom of Retake questions; **Paste the AI's answer**, beside
+     **Print this view** and at the top of Retake questions, jumps straight to the box): paste the AI's answer back, for one
      student or the whole class. The prompt asks the AI for two parts per student, the STUDENT
      COPY (the questions) and a REVIEW GUIDE (for each topic: key ideas, key terms and one
      practice question), and no teacher notes. The planner keeps those two parts, drops anything
      that reads like an answer, adds the student's name on your computer (it was never in the
      prompt), and makes a two-page document per student (since 1.7.0). **Page 1** is the
-     questions: test title, name and date, a line of directions, each question with its topic
+     questions: test title, a name line (no date line since 1.8.2), a line of directions, each question with its topic
      label and lines to write on (as many as fit, so the questions stay on one page). **Page 2**
-     is the review guide. **Download Word file** saves one student's document as a .docx;
+     is the review guide: each topic is a bold Georgia heading ("Topic 1.7: ..."), then KEY IDEAS,
+     KEY TERMS and PRACTICE QUESTION, each on its own line. Markdown escapes an AI's copy button adds
+     (`\[Topic 1.7\]`) are removed, and a "Key terms:" or "[Topic 4.4]" run onto another line
+     starts its own (1.8.2). **Download Word file** saves one student's document as a .docx;
      **Download all as one Word file** saves every student's pages in one .docx. **Copy for
      Word** and **Copy all for Word** copy the same pages to paste into Word instead. **Print
      this view** prints them too.

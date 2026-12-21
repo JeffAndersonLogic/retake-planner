@@ -263,7 +263,7 @@ h3.sub{margin:18px 0 10px}
 
 /* retake prompts */
 .prompt-tools{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;margin-bottom:12px}
-.prompt-tools .right{margin-left:auto}
+.prompt-tools .right{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
 ol.howto{margin:0 0 12px;padding-left:20px;display:grid;gap:4px;font-size:15.5px;max-width:80ch}
 .prompts{display:grid;gap:10px}
 .prompt{border:1px solid var(--rule);border-top:2px solid var(--steel);background:var(--paper);padding:12px 16px;display:grid;gap:8px}
@@ -328,16 +328,18 @@ table.compare tr.avg th,table.compare tr.avg td{background:var(--panel);font-wei
 .handout{border:1px solid var(--rule);border-top:2px solid var(--steel);background:var(--paper);padding:12px 16px;display:grid;gap:10px}
 .sheet{border:1px solid var(--line);background:#fff;padding:18px 22px;font-family:Calibri,Arial,sans-serif;font-size:14px;color:#111;display:grid;gap:4px;max-width:760px}
 .sheet p{margin:0}
-.sheet .sheet-title{font-size:19px;font-weight:700}
+.sheet .sheet-title{font-family:Georgia,Cambria,serif;font-size:26px;font-weight:700;color:#1F2A44;padding-bottom:5px;border-bottom:3px solid #1F2A44;margin-bottom:6px}
 .sheet .sheet-dir{font-style:italic;font-size:13px;margin-bottom:6px}
 .sheet ol{margin:6px 0 0;padding-left:22px;display:grid;gap:14px}
-.sheet .sheet-label{font-size:11px;color:#555}
+.sheet .sheet-label{font-weight:700;color:#1F2A44}
 .sheet .sheet-lines{display:block;height:126px;margin-top:6px;background:repeating-linear-gradient(to bottom,transparent 0 20px,#bbb 20px 21px)}
 .sheets{display:grid;gap:12px}
 .sheet .sheet-page{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#666}
-.sheet .guide-topic{display:grid;gap:3px;margin-top:10px}
-.sheet .guide-head{font-size:16px;font-weight:700}
-.sheet ul{margin:0;padding-left:22px}
+.sheet .guide-topic{display:grid;gap:3px;margin-top:18px}
+.sheet .guide-head{font-family:Georgia,Cambria,serif;font-size:20px;font-weight:700;color:#1F2A44;padding-bottom:3px;border-bottom:1px solid #8A94A6;margin-bottom:4px}
+.sheet .guide-field{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#1F2A44;margin:6px 8px 0 0}
+.sheet .sheet-lines.short{height:44px;margin-top:2px}
+.sheet ul{margin:0;padding-left:44px}
 @media print{.handout-tools textarea,.handout-tools .row,#handout-status{display:none!important}.handout{border:0;padding:0;break-after:page}.handout .target-head{display:none}.sheet{border:0;padding:0}.sheet-guide{break-before:page}.sheet .sheet-page{display:none}}
 
 /* the MagicSchool button (2026-11-27): MagicSchool's own wordmark, unedited, on paper
@@ -347,3 +349,5 @@ table.compare tr.avg th,table.compare tr.avg td{background:var(--panel);font-wei
 .btn.ms img{height:12px;width:auto;display:block}
 
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+/* the jump to the paste box, and to the copies, lands below the sticky top bar (2026-12-21) */
+#handout-tools,.handout,#handout-status>*{scroll-margin-top:84px}

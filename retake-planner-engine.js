@@ -73,7 +73,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const VERSION = 'retake-planner/1.8.1';
+  const VERSION = 'retake-planner/1.8.2';
   const MAP_FORMAT = 'retake-planner-map/1';
   // The format's name before the planner left BeHistorical (2026-11-17); maps built
   // under it are read unchanged.
@@ -1163,7 +1163,20 @@
   //                                     guide: [{ label, title, ideas, terms, practice }] }], problems }
   // { n } names the student when a single answer arrives without its heading.
   function demark(line) {
-    return String(line).replace(/^\s*(?:#{1,6}\s*|>\s*)+/, '').replace(/\*\*|__/g, '').replace(/(^|\s)[*_](\S)/g, '$1$2').replace(/(\S)[*_](?=\s|$|[.,;:!?)])/g, '$1').trim();
+    // Last, Markdown's backslash escapes: an AI's copy button turns "[Topic 1.7]" into
+    // "\[Topic 1.7\]", which then reached the handout as written (Jeff, 2026-12-21).
+    return String(line).replace(/^\s*(?:#{1,6}\s*|>\s*)+/, '').replace(/\*\*|__/g, '').replace(/(^|\s)[*_](\S)/g, '$1$2').replace(/(\S)[*_](?=\s|$|[.,;:!?)])/g, '$1')
+      .replace(/\\([\\`*_{}\[\]()#+\-.!|<>~])/g, '$1').replace(/\s*\\$/, '').trim();
+  }
+  // How a topic label reads on a handout: "Topic 1.7", never "[Topic 1.7]", and a bare
+  // "1.7" gets the word Topic.
+  function topicLabel(label) {
+    const x = String(label == null ? '' : label).replace(/^[\s\[(]+|[\s\])]+$/g, '').trim();
+    return /^\d/.test(x) ? 'Topic ' + x : x;
+  }
+  function topicText(b) {
+    const l = topicLabel(b.label);
+    return l && b.text ? l + ': ' + b.text : (l || b.text || '');
   }
   // A review guide, in the shape the prompt asks for: per topic a "[label] name" (or
   // "Focus: name") line, then Key ideas, Key terms and Practice question. AIs vary the
@@ -1176,17 +1189,27 @@
     let field = null;
     const open = (label, title) => { t = { label: label || '', title: title || '', ideas: [], terms: '', practice: '' }; topics.push(t); field = null; return t; };
     const need = () => t || open('', '');
+    // A chat AI's list can swallow the lines after it (Markdown's "lazy continuation"),
+    // so "Key terms:", "Practice question:" or a "[Topic 4.4]" label in the middle of a
+    // line starts a line of its own (Jeff, 2026-12-21).
+    const split = [];
     lines.forEach(raw => {
+      const parts = String(raw || '').split(/\s+(?=(?:Key\s+ideas?|Key\s+terms?|Practice\s+questions?)\s*:|\[Topic\s[^\]]{1,30}\])/i);
+      // A bullet that opens with the label ("- [Topic 4.4] ...") keeps its bullet.
+      if (parts.length > 1 && /^\s*[-•*‣◦]\s*$/.test(parts[0])) parts.splice(0, 2, parts[0].trim() + ' ' + parts[1]);
+      parts.forEach((x, i) => split.push(i ? x.trim() : x));
+    });
+    split.forEach(raw => {
       if (!raw) return;
       const line = raw.replace(/^\d{1,2}[.)]\s+/, '');
       const bullet = /^[-•*‣◦]\s+(.*)$/.exec(line);
       const body = bullet ? bullet[1].trim() : line;
       if (NOT_FOR_STUDENTS.test(body)) { field = 'skip'; return; }
       const lab = /^\[([^\]]{1,40})\]\s*[:\-]?\s*(.*)$/.exec(body) || /^\((Topic [^)]{1,30})\)\s*[:\-]?\s*(.*)$/i.exec(body);
-      if (lab && !bullet) { open(lab[1].trim(), lab[2].trim()); return; }
+      if (lab && (!bullet || /^(?:topic\b|\d)/i.test(lab[1].trim()))) { open(lab[1].trim(), lab[2].trim()); return; }
       const focus = /^(?:Focus|Topic to review|Review topic)\s*:\s*(.+)$/i.exec(body);
       if (focus && !bullet) { open('', focus[1].trim()); return; }
-      const f = /^(Key\s+ideas?|Key\s+terms?|Practice\s+question)\s*:?\s*(.*)$/i.exec(body);
+      const f = /^(Key\s+ideas?|Key\s+terms?|Practice\s+questions?)\s*:?\s*(.*)$/i.exec(body);
       if (f) {
         need();
         field = /ideas?/i.test(f[1]) ? 'ideas' : (/terms?/i.test(f[1]) ? 'terms' : 'practice');
@@ -1281,7 +1304,7 @@
     return { students, problems };
   }
 
-  // A student's handout: page 1 is the test title, name and date lines, one line of
+  // A student's handout: page 1 is the test title, the name line, one line of
   // directions, and each question with its label and lines to write on; page 2, when
   // the AI wrote one, is the review guide (Jeff, 2026-12-04). Several students: each
   // starts on a new page. The student's name is added here, on the teacher's computer;
@@ -1318,6 +1341,7 @@
     const pages = [];
     list.forEach(st => {
       s.lines = linesFor(options, (st.questions || []).length);
+      // No Date line (Jeff, 2026-12-21): the name is the only thing a student writes in.
       const p1 = [{ k: 'title', text: s.title }, { k: 'name', name: st.name || '' }, { k: 'dir', text: s.directions }];
       (st.questions || []).forEach((q, i) => {
         p1.push({ k: 'q', num: i + 1, label: q.label || '', text: q.text });
@@ -1329,7 +1353,7 @@
       const p2 = [{ k: 'title', text: s.guideTitle }, { k: 'name', name: st.name || '' }, { k: 'dir', text: s.guideDirections }];
       guide.forEach(t => {
         p2.push({ k: 'topic', label: t.label || '', text: t.title || '' });
-        if (t.ideas.length) { p2.push({ k: 'field', head: 'Key ideas', text: '' }); t.ideas.forEach(x => p2.push({ k: 'bullet', text: x })); }
+        if (t.ideas.length) { p2.push({ k: 'field', head: 'Key ideas' }); t.ideas.forEach(x => p2.push({ k: 'bullet', text: x })); }
         if (t.terms) p2.push({ k: 'field', head: 'Key terms', text: t.terms });
         if (t.practice) { p2.push({ k: 'field', head: 'Practice question', text: t.practice }); p2.push({ k: 'rule' }); p2.push({ k: 'rule' }); }
       });
@@ -1341,16 +1365,20 @@
     const { s, pages } = blocks(list, options);
     const h = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const rule = '_'.repeat(78);
+    // The look (Jeff, 2026-12-21): Georgia, a serif every computer and Google Docs has,
+    // for the title and headings, bold and ruled; Calibri for reading. Topic labels read
+    // "Topic 1.7", and each guide field opens with a small capital heading.
     const font = 'font-family:Calibri,Arial,sans-serif;';
+    const serif = 'font-family:Georgia,Cambria,serif;';
     const html1 = b => {
       switch (b.k) {
-        case 'title': return '<p style="' + font + 'font-size:16pt;font-weight:bold;margin:0 0 6pt">' + h(b.text) + '</p>';
-        case 'name': return '<p style="' + font + 'font-size:12pt;margin:0 0 4pt">Name: ' + (b.name ? '<b>' + h(b.name) + '</b>' : '_______________________________') + '&nbsp;&nbsp;&nbsp;&nbsp;Date: ______________</p>';
-        case 'dir': return '<p style="' + font + 'font-size:11pt;font-style:italic;margin:0 0 6pt">' + h(b.text) + '</p>';
-        case 'q': return '<p style="' + font + 'font-size:12pt;margin:14pt 0 4pt"><b>' + b.num + '.</b> ' + (b.label ? '<span style="font-size:9pt;color:#555555">[' + h(b.label) + ']</span> ' : '') + h(b.text) + '</p>';
+        case 'title': return '<p style="' + serif + 'font-size:20pt;font-weight:bold;margin:0 0 8pt;padding-bottom:4pt;border-bottom:2pt solid #1F2A44;color:#1F2A44">' + h(b.text) + '</p>';
+        case 'name': return '<p style="' + font + 'font-size:12pt;margin:0 0 6pt">Name: ' + (b.name ? '<b>' + h(b.name) + '</b>' : '_______________________________') + '</p>';
+        case 'dir': return '<p style="' + font + 'font-size:11pt;font-style:italic;margin:0 0 8pt">' + h(b.text) + '</p>';
+        case 'q': return '<p style="' + font + 'font-size:12pt;margin:14pt 0 4pt"><b>' + b.num + '.</b> ' + (b.label ? '<b style="color:#1F2A44">' + h(topicLabel(b.label)) + ':</b> ' : '') + h(b.text) + '</p>';
         case 'rule': return '<p style="' + font + 'font-size:12pt;margin:0;line-height:22pt;color:#999999">' + rule + '</p>';
-        case 'topic': return '<p style="' + font + 'font-size:13pt;font-weight:bold;margin:14pt 0 4pt">' + (b.label ? '[' + h(b.label) + '] ' : '') + h(b.text) + '</p>';
-        case 'field': return '<p style="' + font + 'font-size:12pt;margin:4pt 0 2pt"><b>' + h(b.head) + ':</b>' + (b.text ? ' ' + h(b.text) : '') + '</p>';
+        case 'topic': return '<p style="' + serif + 'font-size:14pt;font-weight:bold;margin:13pt 0 4pt;padding-bottom:2pt;border-bottom:1pt solid #8A94A6;color:#1F2A44">' + h(topicText(b)) + '</p>';
+        case 'field': return '<p style="' + font + 'font-size:12pt;margin:5pt 0 1pt"><b style="font-size:10.5pt;letter-spacing:.5pt;text-transform:uppercase;color:#1F2A44">' + h(b.head) + '</b>' + (b.text ? '&nbsp;&nbsp; ' + h(b.text) : '') + '</p>';
         case 'bullet': return '<p style="' + font + 'font-size:12pt;margin:0 0 2pt 18pt">&bull; ' + h(b.text) + '</p>';
         default: return '';
       }
@@ -1359,10 +1387,10 @@
     const text1 = b => {
       switch (b.k) {
         case 'title': case 'dir': return b.text;
-        case 'name': return 'Name: ' + (b.name || '______________________') + '    Date: ____________';
-        case 'q': return '\n' + b.num + '. ' + (b.label ? '[' + b.label + '] ' : '') + b.text;
+        case 'name': return 'Name: ' + (b.name || '______________________');
+        case 'q': return '\n' + b.num + '. ' + (b.label ? topicLabel(b.label) + ': ' : '') + b.text;
         case 'rule': return rule;
-        case 'topic': return '\n' + (b.label ? '[' + b.label + '] ' : '') + b.text;
+        case 'topic': return '\n' + topicText(b).toUpperCase();
         case 'field': return b.head + ':' + (b.text ? ' ' + b.text : '');
         case 'bullet': return '  - ' + b.text;
         default: return '';
@@ -1374,7 +1402,8 @@
 
   // The Word file: a real .docx, built here with no library and no network. A .docx
   // is a zip of a few XML files; this writes them uncompressed ("stored"), which Word
-  // reads like any other. Letter paper, one-inch margins, Calibri.
+  // reads like any other. Letter paper, one-inch side margins and three-quarter-inch top and bottom, so
+  // a three-topic review guide fits its page (2026-12-21); Calibri, with Georgia headings.
   function xmlText(x) {
     return String(x == null ? '' : x).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, '')
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -1384,19 +1413,20 @@
     const run = (text, r) => '<w:r>' + (r ? '<w:rPr>' + r + '</w:rPr>' : '') + '<w:t xml:space="preserve">' + xmlText(text) + '</w:t></w:r>';
     const para = (pPr, runs) => '<w:p><w:pPr>' + pPr + '</w:pPr>' + runs + '</w:p>';
     const sp = (before, after) => '<w:spacing w:before="' + before + '" w:after="' + after + '"/>';
+    const SERIF = '<w:rFonts w:ascii="Georgia" w:hAnsi="Georgia" w:cs="Georgia"/>';
     const body = [];
     pages.forEach((p, i) => p.forEach((b, j) => {
       const brk = i && !j ? '<w:pageBreakBefore/>' : '';
       switch (b.k) {
-        case 'title': body.push(para(brk + sp(0, 120), run(b.text, '<w:b/><w:sz w:val="32"/>'))); break;
-        case 'name': body.push(para(brk + sp(0, 80), run('Name: ') + (b.name ? run(b.name, '<w:b/>') : run('_______________________________')) + run('    Date: ______________'))); break;
-        case 'dir': body.push(para(brk + sp(0, 120), run(b.text, '<w:i/><w:sz w:val="22"/>'))); break;
-        case 'q': body.push(para(brk + '<w:keepNext/>' + sp(280, 80), run(b.num + '. ', '<w:b/>') + (b.label ? run('[' + b.label + '] ', '<w:color w:val="555555"/><w:sz w:val="18"/>') : '') + run(b.text))); break;
+        case 'title': body.push(para(brk + '<w:pBdr><w:bottom w:val="single" w:sz="16" w:space="4" w:color="1F2A44"/></w:pBdr>' + sp(0, 120), run(b.text, SERIF + '<w:b/><w:color w:val="1F2A44"/><w:sz w:val="38"/>'))); break;
+        case 'name': body.push(para(brk + sp(0, 100), run('Name: ') + (b.name ? run(b.name, '<w:b/>') : run('_______________________________')))); break;
+        case 'dir': body.push(para(brk + sp(0, 100), run(b.text, '<w:i/><w:sz w:val="22"/>'))); break;
+        case 'q': body.push(para(brk + '<w:keepNext/>' + sp(280, 80), run(b.num + '. ', '<w:b/>') + (b.label ? run(topicLabel(b.label) + ': ', '<w:b/><w:color w:val="1F2A44"/>') : '') + run(b.text))); break;
         // A writing line: a tab out to the right margin with an underscore leader.
-        case 'rule': body.push('<w:p><w:pPr>' + brk + '<w:tabs><w:tab w:val="right" w:leader="underscore" w:pos="9360"/></w:tabs><w:spacing w:before="0" w:after="0" w:line="440" w:lineRule="exact"/></w:pPr><w:r><w:rPr><w:color w:val="999999"/></w:rPr><w:tab/></w:r></w:p>'); break;
-        case 'topic': body.push(para(brk + '<w:keepNext/>' + sp(280, 80), run((b.label ? '[' + b.label + '] ' : '') + b.text, '<w:b/><w:sz w:val="26"/>'))); break;
-        case 'field': body.push(para(brk + '<w:keepNext/>' + sp(80, 40), run(b.head + ':', '<w:b/>') + (b.text ? run(' ' + b.text) : ''))); break;
-        case 'bullet': body.push(para(brk + '<w:ind w:left="540" w:hanging="220"/>' + sp(0, 40), run('• ' + b.text))); break;
+        case 'rule': body.push('<w:p><w:pPr>' + brk + '<w:tabs><w:tab w:val="right" w:leader="underscore" w:pos="9360"/></w:tabs><w:spacing w:before="0" w:after="0" w:line="400" w:lineRule="exact"/></w:pPr><w:r><w:rPr><w:color w:val="999999"/></w:rPr><w:tab/></w:r></w:p>'); break;
+        case 'topic': body.push(para(brk + '<w:keepNext/><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="2" w:color="8A94A6"/></w:pBdr>' + sp(180, 60), run(topicText(b), SERIF + '<w:b/><w:color w:val="1F2A44"/><w:sz w:val="28"/>'))); break;
+        case 'field': body.push(para(brk + '<w:keepNext/>' + sp(100, 20), run(b.head, '<w:b/><w:caps/><w:color w:val="1F2A44"/><w:spacing w:val="10"/><w:sz w:val="21"/>') + (b.text ? run('   ' + b.text) : ''))); break;
+        case 'bullet': body.push(para(brk + '<w:ind w:left="600" w:hanging="240"/>' + sp(0, 20), run('•\t' + b.text))); break;
       }
     }));
     const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -1408,7 +1438,7 @@
       ['word/_rels/document.xml.rels', head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + R + '/styles" Target="styles.xml"/></Relationships>'],
       ['word/styles.xml', head + '<w:styles xmlns:w="' + W + '"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>'],
       ['word/document.xml', head + '<w:document xmlns:w="' + W + '" xmlns:r="' + R + '"><w:body>' + body.join('')
-        + '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>']
+        + '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1080" w:right="1440" w:bottom="1080" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>']
     ];
     return zipStore(files);
   }
@@ -1454,7 +1484,7 @@
     return out;
   }
 
-  return { VERSION, MAP_FORMAT, MAP_FORMATS, BY_LABEL, parseCsv, csvCell, norm, plain, display, parseMap, readExport, combineExports, match, mapFromExport,
+  return { VERSION, topicLabel, MAP_FORMAT, MAP_FORMATS, BY_LABEL, parseCsv, csvCell, norm, plain, display, parseMap, readExport, combineExports, match, mapFromExport,
     parseStandards, tagPrompt, parseTags, buildMap, analyze, planText, planCsv, reportRows, reportCsv, MIN_QUESTIONS, coverage, coverageCsv,
     retakePrompt, classPrompt, parseAiAnswer, handouts, wordFile };
 });

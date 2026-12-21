@@ -11,7 +11,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; font-src 'self'; frame-src 'none'; object-src 'none'; media-src 'none'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <title>Retake Planner | ANDERSONLOGIC ai</title>
-<link rel="stylesheet" href="retake-planner.css?v=1.8.1">
+<link rel="stylesheet" href="retake-planner.css?v=1.8.2">
 <link rel="icon" type="image/png" href="assets/images/brand/andersonlogic/al-favicon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="assets/images/app/retake-planner-apple-180.png">
@@ -122,6 +122,7 @@
         <div><span class="ctl-label" id="sort-label">Sort students by</span><span class="seg" id="sort" role="group" aria-labelledby="sort-label"><button type="button" aria-pressed="true" data-v="class">Class</button><button type="button" aria-pressed="false" data-v="name">Name</button><button type="button" aria-pressed="false" data-v="score">Score</button></span></div>
         <div><span class="ctl-label" id="names-label">Names</span><span class="seg" id="names" role="group" aria-labelledby="names-label"><button type="button" aria-pressed="true" data-v="show">Show</button><button type="button" aria-pressed="false" data-v="anon">Projector safe</button></span></div>
         <div class="right">
+          <button class="btn" type="button" id="jump-paste">Paste the AI's answer</button>
           <button class="btn" type="button" id="print">Print this view</button>
           <button class="btn" type="button" id="copy">Copy the retake plan</button>
           <button class="btn dark" type="button" id="download">Download the plan (CSV)</button>
@@ -146,7 +147,7 @@
         <div class="prompt-tools" id="prompt-tools">
           <div><span class="ctl-label" id="style-label">Write</span><span class="seg" id="style" role="group" aria-labelledby="style-label"><button type="button" aria-pressed="true" data-v="retake">New retake questions</button><button type="button" aria-pressed="false" data-v="corrections">Test corrections</button></span></div>
           <div id="count-wrap"><label class="ctl-label" for="count">Questions per student</label><select class="sel" id="count"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>8</option><option>10</option></select></div>
-          <div class="right"><button class="btn primary" type="button" id="copy-class">Copy one prompt for the whole class</button></div>
+          <div class="right"><button class="btn" type="button" id="jump-paste-2">Paste the AI's answer</button><button class="btn primary" type="button" id="copy-class">Copy one prompt for the whole class</button></div>
         </div>
         <div id="prompt-list"></div>
         <section class="handout-tools" id="handout-tools" aria-labelledby="handout-title">
@@ -172,7 +173,7 @@
 <footer><div class="wrap"><span class="al-wordmark">ANDERSON<i>LOGIC</i> <span class="ai">ai</span></span><span class="tagline">Logic. Applied.</span><p>Retake Planner reads results to plan retakes. Nothing on this page is used for a grade, and nothing on it leaves this computer unless you copy or download it yourself.</p></div></footer>
 <!-- ?v= is the version (package.json): a browser that kept the last version's script for its ten
      minutes would otherwise run old code under new buttons (2026-11-24). test/page.test.js checks it. -->
-<script src="retake-planner-engine.js?v=1.8.1"></script>
-<script src="retake-planner-app.js?v=1.8.1"></script>
+<script src="retake-planner-engine.js?v=1.8.2"></script>
+<script src="retake-planner-app.js?v=1.8.2"></script>
 </body>
 </html>

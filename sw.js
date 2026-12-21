@@ -1,4 +1,4 @@
-/* Retake Planner, the offline copy (1.8.1, 2026-12-20).
+/* Retake Planner, the offline copy (1.8.2, 2026-12-21).
  *
  * This service worker lets the installed app open with no internet. It keeps a copy of
  * the site's own files, the ones listed in FILES, and nothing else. Student files never
@@ -12,7 +12,7 @@
  * VERSION must match package.json, and FILES must match what index.html asks for:
  * test/app.test.js fails on either. */
 'use strict';
-const VERSION = '1.8.1';
+const VERSION = '1.8.2';
 const CACHE = 'retake-planner-' + VERSION;
 const FILES = [
   './',

@@ -495,6 +495,15 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
     const answer = who.map(w => '### === STUDENT COPY: Student ' + w.n + ' ===\n**1.** [Topic D.1] Invented question one for ' + w.n + '.\n2. Invented question two.\n\n'
       + '### === REVIEW GUIDE: Student ' + w.n + ' ===\n**[Topic D.1] Invented Topic**\nKey ideas:\n- Invented idea for ' + w.n + '.\nKey terms: alpha, beta\nPractice question: Invented practice?\nAnswer: TEACHER-ONLY\n\n'
       + '=== TEACHER NOTES: Student ' + w.n + ' ===\n1. What a strong answer includes: TEACHER-ONLY').join('\n\n');
+    // Back from the AI: the jump button opens this tab at the paste box, from any tab
+    // (Jeff, 2026-12-21). Negative control: from the top of the heat map, the box is off screen.
+    await page.click('#tab-heat');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const inView = () => page.evaluate(() => { const r = document.getElementById('ai-answer').getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; });
+    assert(!(await inView()), 'negative control: the paste box was already on screen');
+    await page.click('#jump-paste');
+    assert(await inView() && await page.evaluate(() => document.activeElement.id === 'ai-answer'), 'the jump button did not reach the paste box');
+    assert(await page.locator('#tab-prompts').getAttribute('aria-selected') === 'true', 'the jump button left the Retake questions tab closed');
     await page.fill('#ai-answer', answer);
     await page.click('#make-handouts');
     assert(await page.locator('#handouts .handout').count() === 2, 'two student copies');
@@ -519,7 +528,7 @@ function assert(cond, msg) { if (!cond) throw new Error(msg); }
     assert(await page.locator('#copy-handouts').textContent() === 'Copied', 'the formatted copy fell back to selecting');
     const html = await page.evaluate(async () => { const items = await navigator.clipboard.read(); const b = await items[0].getType('text/html'); return b.text(); });
     who.forEach(w => assert(html.includes(w.name), 'the copy names ' + w.name));
-    assert((html.match(/page-break-before:always/g) || []).length === 3 && /\[Topic D\.1\]/.test(html) && /Review Guide/.test(html) && !/TEACHER-ONLY/.test(html), 'Word copy: two pages each, labels, the guide, no teacher notes');
+    assert((html.match(/page-break-before:always/g) || []).length === 3 && /Topic D\.1:/.test(html) && !/Date:/.test(html) && /Review Guide/.test(html) && !/TEACHER-ONLY/.test(html), 'Word copy: two pages each, labels, the guide, no teacher notes');
     // Projector safe: no copy, no name.
     await page.click('#names button[data-v="anon"]');
     const text = await allResultsText();

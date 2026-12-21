@@ -482,6 +482,7 @@
     $('count-wrap').hidden = state.style !== 'retake';
     $('prompt-tools').hidden = state.anon;
     $('handout-tools').hidden = state.anon;
+    $('jump-paste').hidden = state.anon;
     drawHandouts(a);
     if (state.anon) {
       $('prompt-list').innerHTML = '<p class="empty">Retake prompts are hidden on the projector: they hold the test\'s questions and answers. Turn Projector safe off to see them.</p>';
@@ -556,17 +557,18 @@
     $('download-handouts').hidden = items.length < 2;
     $('clear-handouts').hidden = false;
     const doc = E.handouts([], { title, style: state.style });
-    const nameLine = x => '<p>Name: ' + (x.name ? '<b>' + esc(x.name) + '</b>' : '______________________') + ' &nbsp; Date: __________</p>';
+    const nameLine = x => '<p>Name: ' + (x.name ? '<b>' + esc(x.name) + '</b>' : '______________________') + '</p>';
+    const topicHead = t => { const l = E.topicLabel(t.label); return l && t.title ? l + ': ' + t.title : (l || t.title); };
     // Page 2, the review guide, when the AI wrote one (Jeff, 2026-12-04).
     const guide = x => !x.guide.length ? '' : '<div class="sheet sheet-guide"><p class="sheet-page">Page 2</p><p class="sheet-title">' + esc(doc.guideTitle) + '</p>' + nameLine(x) + '<p class="sheet-dir">' + esc(doc.guideDirections) + '</p>'
-      + x.guide.map(t => '<div class="guide-topic"><p class="guide-head">' + (t.label ? '[' + esc(t.label) + '] ' : '') + esc(t.title) + '</p>'
-        + (t.ideas.length ? '<p><b>Key ideas:</b></p><ul>' + t.ideas.map(i => '<li>' + esc(i) + '</li>').join('') + '</ul>' : '')
-        + (t.terms ? '<p><b>Key terms:</b> ' + esc(t.terms) + '</p>' : '')
-        + (t.practice ? '<p><b>Practice question:</b> ' + esc(t.practice) + '</p>' : '') + '</div>').join('') + '</div>';
+      + x.guide.map(t => '<div class="guide-topic"><p class="guide-head">' + esc(topicHead(t)) + '</p>'
+        + (t.ideas.length ? '<p class="guide-field">Key ideas</p><ul>' + t.ideas.map(i => '<li>' + esc(i) + '</li>').join('') + '</ul>' : '')
+        + (t.terms ? '<p><span class="guide-field">Key terms</span> ' + esc(t.terms) + '</p>' : '')
+        + (t.practice ? '<p><span class="guide-field">Practice question</span> ' + esc(t.practice) + '</p><span class="sheet-lines short" aria-hidden="true"></span>' : '') + '</div>').join('') + '</div>';
     list.innerHTML = items.map((x, i) => '<article class="handout" data-i="' + i + '"><div class="target-head"><span class="lt">Student ' + x.n + (x.name ? ' · ' + esc(x.name) : '') + '</span>'
       + '<span class="row"><button class="btn primary download-handout" type="button">Download Word file</button><button class="btn copy-handout" type="button">Copy for Word</button></span></div>'
       + '<div class="sheets"><div class="sheet">' + (x.guide.length ? '<p class="sheet-page">Page 1</p>' : '') + '<p class="sheet-title">' + esc(doc.title) + '</p>' + nameLine(x) + '<p class="sheet-dir">' + esc(doc.directions) + '</p>'
-      + '<ol>' + x.questions.map(q => '<li>' + (q.label ? '<span class="sheet-label">[' + esc(q.label) + ']</span> ' : '') + esc(q.text) + '<span class="sheet-lines" aria-hidden="true"></span></li>').join('') + '</ol></div>' + guide(x) + '</div></article>').join('');
+      + '<ol>' + x.questions.map(q => '<li>' + (q.label ? '<span class="sheet-label">' + esc(E.topicLabel(q.label)) + ':</span> ' : '') + esc(q.text) + '<span class="sheet-lines" aria-hidden="true"></span></li>').join('') + '</ol></div>' + guide(x) + '</div></article>').join('');
     list.querySelectorAll('.copy-handout').forEach(btn => btn.addEventListener('click', () => {
       const x = model.handouts.items[Number(btn.closest('.handout').dataset.i)];
       copyRich(E.handouts([x], { title, style: state.style }), btn, btn.closest('.handout').querySelector('.sheets'));
@@ -842,7 +844,23 @@
   });
   $('ai-answer').addEventListener('input', e => { state.aiText = e.target.value; });
   $('ai-who').addEventListener('change', e => { state.aiWho = e.target.value; if (state.made) draw(); });
-  $('make-handouts').addEventListener('click', () => { state.aiText = $('ai-answer').value; state.made = true; draw(); });
+  $('make-handouts').addEventListener('click', () => {
+    state.aiText = $('ai-answer').value; state.made = true; draw();
+    // The copies appear under the box: bring the first of them, or the reason there are none, into view.
+    const first = $('handouts').querySelector('.handout') || $('handout-status').firstElementChild;
+    if (first) first.scrollIntoView({ block: 'start' });
+  });
+  // Back from the AI with its answer on the clipboard (Jeff, 2026-12-21): one button, at the
+  // top of the results and of the Retake questions tab, goes straight to the paste box
+  // instead of a scroll past every student's prompt.
+  function jumpToPaste() {
+    if (state.anon) return;
+    selectTab('prompts');
+    $('handout-tools').scrollIntoView({ block: 'start' });
+    $('ai-answer').focus({ preventScroll: true });
+  }
+  $('jump-paste').addEventListener('click', jumpToPaste);
+  $('jump-paste-2').addEventListener('click', jumpToPaste);
   $('clear-handouts').addEventListener('click', () => { state.aiText = ''; state.made = false; $('ai-answer').value = ''; draw(); });
   $('copy-handouts').addEventListener('click', () => {
     if (!model || !model.handouts) return;

@@ -776,7 +776,7 @@ ok('an answer with no headings needs to be told whose it is', () => {
   assert.ok(!JSON.stringify(told).includes('SECRET'));
 });
 
-ok('a handout: title, name, date, directions, labels, writing lines; one page per student; escaped', () => {
+ok('a handout: title, name, directions, labels, writing lines; one page per student; escaped', () => {
   const r = E.parseAiAnswer(AI_ANSWER);
   const docs = E.handouts([{ name: 'Ann <script>x</script>', n: 2, questions: r.students[0].questions }, { name: '', n: 4, questions: r.students[1].questions }],
     { title: 'Invented Test', style: 'retake', lines: 4 });
@@ -784,7 +784,8 @@ ok('a handout: title, name, date, directions, labels, writing lines; one page pe
   assert.ok(docs.html.includes('Ann &lt;script&gt;x&lt;/script&gt;') && !docs.html.includes('<script>'), 'a name is escaped');
   assert.strictEqual((docs.html.match(/page-break-before:always/g) || []).length, 1, 'two students, one page break');
   assert.strictEqual((docs.html.match(/_{78}/g) || []).length, 4 * 4, 'four lines under each of four questions');
-  assert.ok(docs.html.includes('[Topic Z.2]') && docs.html.includes('Date:') && /short paragraph/.test(docs.html));
+  assert.ok(docs.html.includes('Topic Z.2:') && !docs.html.includes('[Topic Z.2]') && /short paragraph/.test(docs.html), 'a label reads "Topic Z.2:", without brackets');
+  assert.ok(!/Date/.test(docs.html) && !/Date/.test(docs.text), 'no Date line (Jeff, 2026-12-21)');
   assert.ok(/Name: _{10,}/.test(docs.text), 'no name: a line to write it on');
   assert.ok(/Test Corrections/.test(E.handouts([{ n: 1, questions: [{ text: 'x', label: '' }] }], { title: 'T', style: 'corrections' }).html));
 });
@@ -842,7 +843,7 @@ ok('a handout: page 1 the questions, page 2 the review guide, a new page for eve
   assert.strictEqual((docs.html.match(/page-break-before:always/g) || []).length, 3, 'two students, two pages each: three page breaks');
   const pages = docs.html.split('page-break-before:always');
   assert.ok(/Invented Test: Retake/.test(pages[0]) && /Explain one way/.test(pages[0]) && !/Review Guide/.test(pages[0]), 'page 1 is the questions only');
-  assert.ok(/Invented Test: Review Guide/.test(pages[1]) && /Key ideas/.test(pages[1]) && /Practice question:/.test(pages[1]) && !/Explain one way/.test(pages[1]), 'page 2 is the guide only');
+  assert.ok(/Invented Test: Review Guide/.test(pages[1]) && /Key ideas/.test(pages[1]) && /Practice question/.test(pages[1]) && /Topic Z\.1: The First Idea/.test(pages[1]) && !/Explain one way/.test(pages[1]), 'page 2 is the guide only');
   assert.ok(/Ann &lt;i&gt;Invented&lt;\/i&gt;/.test(pages[1]) && /&lt;b&gt;price/.test(pages[1]) && !/<b>price/.test(docs.html), 'escaped on the guide too');
   assert.strictEqual(docs.text.split('\f').length, 4, 'the text has four pages');
   // Negative control: with no guide, one page per student, as before.
@@ -853,6 +854,35 @@ ok('writing lines: as many as fit, so the questions stay on page 1, unless the t
   const lines = n => (E.handouts([{ n: 1, questions: Array.from({ length: n }, (_, i) => ({ text: 'Q' + i, label: '' })) }], { title: 'T' }).html.match(/_{78}/g) || []).length / n;
   assert.deepStrictEqual([1, 3, 4, 5, 6, 10].map(lines), [6, 6, 5, 4, 2, 2]);
   assert.strictEqual((E.handouts([{ n: 1, questions: [{ text: 'x', label: '' }] }], { title: 'T', lines: 9 }).html.match(/_{78}/g) || []).length, 9, 'a set number wins');
+});
+
+// 2026-12-21: what an AI's copy button really gives back. Markdown escapes the brackets
+// ("\[Topic 1.7\]"), and a list swallows the lines after it, so "Key terms:" and
+// "Practice question:" arrive on the last idea's line. Before the fix, every later topic
+// was folded into the first one's bullets, backslashes and all.
+const AI_ESCAPED = [
+  '=== STUDENT COPY: Student 5 ===', '1. \\[Topic Y.1\\] Explain the first change.', '2. \\[Topic Y.2\\] Explain the second change.', '',
+  '=== REVIEW GUIDE: Student 5 ===',
+  '\\[Topic Y.1\\] The First Change',
+  '**Key ideas:**', '- One idea.', '- Two idea. Key terms: alpha, beta Practice question: Why one?', '',
+  '- \\[Topic Y.2\\] The Second Change',
+  '- Three idea.', '- Four idea.', 'Key terms: gamma', 'Practice questions: Why two?'
+].join('\n');
+
+ok('an escaped, run-together guide still reads as one topic per heading (2026-12-21)', () => {
+  const r = E.parseAiAnswer(AI_ESCAPED);
+  assert.deepStrictEqual(r.problems, []);
+  assert.deepStrictEqual(r.students[0].questions.map(q => q.label), ['Topic Y.1', 'Topic Y.2'], 'question labels lose their backslashes');
+  assert.deepStrictEqual(r.students[0].guide, [
+    { label: 'Topic Y.1', title: 'The First Change', ideas: ['One idea.', 'Two idea.'], terms: 'alpha, beta', practice: 'Why one?' },
+    { label: 'Topic Y.2', title: 'The Second Change', ideas: ['Three idea.', 'Four idea.'], terms: 'gamma', practice: 'Why two?' }
+  ]);
+  assert.ok(!/\\/.test(E.handouts([{ n: 5, ...r.students[0] }], { title: 'T' }).html), 'no backslash reaches the handout');
+  // Negative controls: a mid-sentence "key terms" with no colon stays in its idea, and a
+  // bracketed bullet that is not a topic label stays a bullet.
+  const kept = E.parseAiAnswer(AI_ESCAPED.replace('- One idea.', '- One idea uses key terms well.\n- [See notes] for more.'));
+  assert.deepStrictEqual(kept.students[0].guide[0].ideas, ['One idea uses key terms well.', '[See notes] for more.', 'Two idea.']);
+  assert.deepStrictEqual(['1.7', 'Topic 1.7', '[Topic 1.7]', 'Unit 2'].map(E.topicLabel), ['Topic 1.7', 'Topic 1.7', 'Topic 1.7', 'Unit 2']);
 });
 
 // Reads a stored (uncompressed) zip with nothing but the format, and checks each
